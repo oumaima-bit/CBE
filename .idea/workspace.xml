@@ -6,6 +6,8 @@
   <component name="ChangeListManager">
     <list default="true" id="a946ba44-d7f4-432f-88ac-ce31fbc804a2" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/App.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/App.jsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/Home.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/Home.jsx" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -71,7 +73,7 @@
       <workItem from="1790678464434" duration="398000" />
       <workItem from="1790679532531" duration="3132000" />
       <workItem from="1790687669191" duration="764000" />
-      <workItem from="1791278215523" duration="1963000" />
+      <workItem from="1791278215523" duration="3466000" />
     </task>
     <servers />
   </component>

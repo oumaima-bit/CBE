@@ -1,10 +1,64 @@
 // src/App.jsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import AdminSpace from './pages/spaces/AdminSpace';
+import ManagerSpace from './pages/spaces/ManagerSpace';
+import ClientSpace from './pages/spaces/ClientSpace';
+import PartenaireSpace from './pages/spaces/PartenaireSpace';
 import Icon from './components/Icon';
 import './App.css';
+
+// ── Helper to resolve the correct space view based on user role & profil ──────
+export function getSpaceForUser(user) {
+  if (!user) return 'home';
+  
+  const role = (user.role || '').toUpperCase();
+  const profil = (user.profil || '').toUpperCase();
+
+  if (profil === 'ADMIN' || (role === 'ENTREPRISE' && profil === 'ADMIN')) {
+    return 'admin_space';
+  }
+  if (profil === 'MANAGER' || (role === 'ENTREPRISE' && profil === 'MANAGER')) {
+    return 'manager_space';
+  }
+  if (role === 'CLIENT') {
+    return 'client_space';
+  }
+  if (role === 'PARTENAIRE') {
+    return 'partenaire_space';
+  }
+  return 'home';
+}
+
+function getPathForView(view) {
+  switch (view) {
+    case 'admin_space': return '/admin';
+    case 'manager_space': return '/manager';
+    case 'client_space': return '/client';
+    case 'partenaire_space': return '/partenaire';
+    case 'login': return '/login';
+    case 'register': return '/register';
+    case 'home':
+    default: return '/';
+  }
+}
+
+function getViewFromPath(path, user) {
+  const cleanPath = path.toLowerCase().replace(/\/+$/, '') || '/';
+  if (cleanPath === '/login') return 'login';
+  if (cleanPath === '/register') return 'register';
+  if (cleanPath === '/admin') return 'admin_space';
+  if (cleanPath === '/manager') return 'manager_space';
+  if (cleanPath === '/client') return 'client_space';
+  if (cleanPath === '/partenaire') return 'partenaire_space';
+  if (cleanPath === '/' || cleanPath === '') {
+    if (user) return getSpaceForUser(user);
+    return 'home';
+  }
+  return user ? getSpaceForUser(user) : 'home';
+}
 
 // ── Action Toast ──────────────────────────────────────────────────────────────
 
@@ -26,8 +80,6 @@ function ActionToast({ message, onClose }) {
 // ── App ───────────────────────────────────────────────────────────────────────
 
 export default function App() {
-  const [view, setView] = useState('home');  // 'home' | 'login' | 'register' | 'app'
-  const [toast, setToast] = useState('');
   const [currentUser, setCurrentUser] = useState(() => {
     try {
       const stored = localStorage.getItem('user');
@@ -36,6 +88,36 @@ export default function App() {
       return null;
     }
   });
+
+  const [view, setView] = useState(() => {
+    let initialUser = null;
+    try {
+      const stored = localStorage.getItem('user');
+      if (stored) initialUser = JSON.parse(stored);
+    } catch {
+      // ignore
+    }
+    return getViewFromPath(window.location.pathname, initialUser);
+  });
+
+  const [toast, setToast] = useState('');
+
+  const navigateTo = useCallback((targetView) => {
+    const path = getPathForView(targetView);
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+    setView(targetView);
+  }, []);
+
+  // Synchronise avec les boutons suivant/précédent du navigateur
+  useEffect(() => {
+    const onPopState = () => {
+      setView(getViewFromPath(window.location.pathname, currentUser));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [currentUser]);
 
   // Listen for demo-action events dispatched by child components
   useEffect(() => {
@@ -48,12 +130,15 @@ export default function App() {
   }, []);
 
   const handleLoginSuccess = (authData) => {
-    setCurrentUser(authData?.user || null);
-    setToast(`Connecté en tant que ${authData?.user?.prenom || ''} ${authData?.user?.nom || ''}`);
+    const user = authData?.user || null;
+    setCurrentUser(user);
+    const targetSpace = getSpaceForUser(user);
+    navigateTo(targetSpace);
+    setToast(`Connecté en tant que ${user?.prenom || ''} ${user?.nom || ''}`);
   };
 
   const handleRegisterComplete = () => {
-    setView('home');
+    navigateTo('home');
     setToast('Inscription complétée avec succès !');
   };
 
@@ -61,7 +146,7 @@ export default function App() {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setCurrentUser(null);
-    setView('home');
+    navigateTo('home');
     setToast('Déconnexion effectuée');
   };
 
@@ -71,8 +156,9 @@ export default function App() {
         return (
           <Home
             currentUser={currentUser}
-            onLogin={() => setView('login')}
-            onRegister={() => setView('register')}
+            onLogin={() => navigateTo('login')}
+            onRegister={() => navigateTo('register')}
+            onGoToSpace={() => navigateTo(getSpaceForUser(currentUser))}
             onLogout={handleLogout}
           />
         );
@@ -82,10 +168,9 @@ export default function App() {
           <Login
             onLogin={(authData) => {
               handleLoginSuccess(authData);
-              setView('home');
             }}
-            onHome={() => setView('home')}
-            onRegister={() => setView('register')}
+            onHome={() => navigateTo('home')}
+            onRegister={() => navigateTo('register')}
           />
         );
 
@@ -93,13 +178,33 @@ export default function App() {
         return (
           <Register
             onComplete={handleRegisterComplete}
-            onLogin={() => setView('login')}
-            onHome={() => setView('home')}
+            onLogin={() => navigateTo('login')}
+            onHome={() => navigateTo('home')}
           />
         );
 
+      case 'admin_space':
+        return <AdminSpace user={currentUser} onLogout={handleLogout} />;
+
+      case 'manager_space':
+        return <ManagerSpace user={currentUser} onLogout={handleLogout} />;
+
+      case 'client_space':
+        return <ClientSpace user={currentUser} onLogout={handleLogout} />;
+
+      case 'partenaire_space':
+        return <PartenaireSpace user={currentUser} onLogout={handleLogout} />;
+
       default:
-        return null;
+        return (
+          <Home
+            currentUser={currentUser}
+            onLogin={() => navigateTo('login')}
+            onRegister={() => navigateTo('register')}
+            onGoToSpace={() => navigateTo(getSpaceForUser(currentUser))}
+            onLogout={handleLogout}
+          />
+        );
     }
   };
 

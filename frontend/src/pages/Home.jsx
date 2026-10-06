@@ -21,7 +21,7 @@ function Button({ children, variant = 'primary', icon, onClick, type = 'button' 
 
 // ── Public Header ──────────────────────────────────────────────────────────────
 
-function PublicHeader({ onLogin, onRegister }) {
+function PublicHeader({ onLogin, onRegister, currentUser, onGoToSpace, onLogout }) {
   return (
     <header className="public-header">
       <button className="public-logo" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
@@ -35,8 +35,17 @@ function PublicHeader({ onLogin, onRegister }) {
         <a href="#securite">Sécurité</a>
       </nav>
       <div className="header-cta">
-        <Button variant="ghost" onClick={onLogin}>Se connecter</Button>
-        <Button onClick={onRegister}>Créer un compte</Button>
+        {currentUser ? (
+          <>
+            <Button onClick={onGoToSpace}>Mon Espace</Button>
+            <Button variant="ghost" onClick={onLogout}>Se déconnecter</Button>
+          </>
+        ) : (
+          <>
+            <Button variant="ghost" onClick={onLogin}>Se connecter</Button>
+            <Button onClick={onRegister}>Créer un compte</Button>
+          </>
+        )}
       </div>
     </header>
   );
@@ -345,17 +354,23 @@ function Footer() {
 
 // ── Home Page (default export) ─────────────────────────────────────────────────
 
-export default function Home({ onLogin, onRegister }) {
+export default function Home({ onLogin, onRegister, currentUser, onGoToSpace, onLogout }) {
   return (
     <div className="public-page">
-      <PublicHeader onLogin={onLogin} onRegister={onRegister} />
-      <HeroSection onRegister={onRegister} onLogin={onLogin} />
+      <PublicHeader
+        onLogin={onLogin}
+        onRegister={onRegister}
+        currentUser={currentUser}
+        onGoToSpace={onGoToSpace}
+        onLogout={onLogout}
+      />
+      <HeroSection onRegister={onRegister} onLogin={currentUser ? onGoToSpace : onLogin} />
       <TrustStrip />
       <SolutionSection />
       <FeatureSection />
-      <RoleSection onLogin={onLogin} />
+      <RoleSection onLogin={currentUser ? onGoToSpace : onLogin} />
       <SecuritySection />
-      <CtaSection onRegister={onRegister} onLogin={onLogin} />
+      <CtaSection onRegister={onRegister} onLogin={currentUser ? onGoToSpace : onLogin} />
       <Footer />
     </div>
   );
