@@ -202,7 +202,7 @@ export default function WorkflowsPage({ user, onLogout }) {
       }));
 
     if (cleanEtapes.length === 0) {
-      setFormError('Veuillez définir au moins un sujet pour ce modèle.');
+      setFormError('Veuillez définir au moins une étape pour ce modèle.');
       return;
     }
 

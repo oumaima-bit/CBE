@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class SujetCreateRequest {
-    @NotBlank(message = "Le titre du sujet est obligatoire")
+    @NotBlank(message = "Le titre de l'étape est obligatoire")
     private String nom;
 
     private String roleAutorise;

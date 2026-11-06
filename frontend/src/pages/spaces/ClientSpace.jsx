@@ -401,7 +401,15 @@ export default function ClientSpace({ user, onLogout, onUserUpdated }) {
       (p.volets || []).forEach((v) => {
         if (v.type === 'CLIENT') {
           (v.etapes || []).forEach((e) => {
-            if (e.statut === 'EN_ATTENTE_VALIDATION' && (e.roleAutorise === 'CLIENT' || !e.roleAutorise)) count++;
+            const st = (e.statut || '').toUpperCase();
+            if (st === 'VALIDEE' || st === 'REFUSEE') return;
+            const r = (e.roleAutorise || '').toUpperCase();
+            const val = (e.validateur || '').toUpperCase();
+            if (r.includes('DOUBLE') || val.includes('DOUBLE')) {
+              if (!e.valideParTiers) count++;
+            } else if (r === 'CLIENT' || val.includes('CLIENT')) {
+              count++;
+            }
           });
         }
       });
@@ -543,36 +551,36 @@ export default function ClientSpace({ user, onLogout, onUserUpdated }) {
               <Icon name="menu" size={20} />
             </button>
             <div className="client-topbar-breadcrumb">
-            {selectedProject ? (
-              <>
-                <button
-                  type="button"
-                  className="client-crumb-link"
-                  onClick={() => {
-                    setSelectedProject(null);
-                    fetchClientProjects();
-                  }}
-                >
-                  Mes Projets
-                </button>
-                <span className="client-crumb-sep">&gt;</span>
-                <span className="client-crumb-current">{selectedProject.nom}</span>
-              </>
-            ) : (
-              <>
-                <span className="client-crumb-root">Espace Client</span>
-                <span className="client-crumb-sep">&gt;</span>
-                <span className="client-crumb-current">
-                  {activeTab === 'projets' && 'Projets'}
-                  {activeTab === 'reunions' && 'Réunions'}
-                  {activeTab === 'demandes' && 'Mes demandes'}
-                  {activeTab === 'documents' && 'Documents'}
-                  {activeTab === 'overview' && "Vue d'ensemble"}
-                  {(activeTab === 'profil' || activeTab === 'settings') && 'Profil'}
-                  {activeTab === 'ajout' && "Nouvelle demande"}
-                </span>
-              </>
-            )}
+              {selectedProject ? (
+                <>
+                  <button
+                    type="button"
+                    className="client-crumb-link"
+                    onClick={() => {
+                      setSelectedProject(null);
+                      fetchClientProjects();
+                    }}
+                  >
+                    Mes Projets
+                  </button>
+                  <span className="client-crumb-sep">&gt;</span>
+                  <span className="client-crumb-current">{selectedProject.nom}</span>
+                </>
+              ) : (
+                <>
+                  <span className="client-crumb-root">Espace Client</span>
+                  <span className="client-crumb-sep">&gt;</span>
+                  <span className="client-crumb-current">
+                    {activeTab === 'projets' && 'Projets'}
+                    {activeTab === 'reunions' && 'Réunions'}
+                    {activeTab === 'demandes' && 'Mes demandes'}
+                    {activeTab === 'documents' && 'Documents'}
+                    {activeTab === 'overview' && "Vue d'ensemble"}
+                    {(activeTab === 'profil' || activeTab === 'settings') && 'Profil'}
+                    {activeTab === 'ajout' && "Nouvelle demande"}
+                  </span>
+                </>
+              )}
             </div>
           </div>
 
@@ -679,924 +687,924 @@ export default function ClientSpace({ user, onLogout, onUserUpdated }) {
           ) : (
             <>
 
-          {/* ====================================================
+              {/* ====================================================
               TAB: PROJETS
               ==================================================== */}
-          {activeTab === 'projets' && (
-            <>
-              <div className="client-category-tag">PORTEFEUILLE</div>
-              <div className="client-page-header-row">
-                <div>
-                  <h1 className="client-page-title">Mes Projets</h1>
-                  <p className="client-page-subtitle">
-                    Suivez l'avancement de vos projets et validez les étapes qui vous sont soumises.
-                  </p>
-                </div>
-                <button type="button" className="client-btn-primary" onClick={() => openNewProjectRequest('projets')}>
-                  <Icon name="plus" size={16} />
-                  <span>Demander un projet</span>
-                </button>
-              </div>
-
-              {/* Filter bar */}
-              <div className="client-filter-bar">
-                <div className="client-filter-left">
-                  <div className="client-filter-search-input">
-                    <Icon name="search" size={15} />
-                    <input
-                      type="text"
-                      placeholder="Rechercher..."
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div className="client-filter-right" ref={filterRef}>
-                  <button
-                    type="button"
-                    className="client-btn-filter"
-                    onClick={() => setShowFilterMenu((prev) => !prev)}
-                  >
-                    <Icon name="filter" size={15} />
-                    <span>Filtres {statusFilter !== 'Tous' && `(${statusFilter})`}</span>
-                  </button>
-
-                  {showFilterMenu && (
-                    <div className="client-filter-dropdown-menu">
-                      {['Tous', 'Actif', 'En pause', 'Archivé'].map((status) => (
-                        <button
-                          key={status}
-                          type="button"
-                          className={`client-filter-option ${statusFilter === status ? 'active' : ''}`}
-                          onClick={() => { setStatusFilter(status); setShowFilterMenu(false); }}
-                        >
-                          {status}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  <button type="button" className="client-btn-filter" onClick={handleExportCSV} title="Exporter CSV">
-                    <Icon name="download" size={15} />
-                    <span>Exporter</span>
-                  </button>
-
-                  <div className="client-view-toggle">
-                    <button
-                      type="button"
-                      className={`client-toggle-btn ${viewMode === 'grid' ? 'active' : ''}`}
-                      onClick={() => setViewMode('grid')}
-                      title="Vue grille"
-                    >
-                      <Icon name="grid" size={15} />
-                    </button>
-                    <button
-                      type="button"
-                      className={`client-toggle-btn ${viewMode === 'list' ? 'active' : ''}`}
-                      onClick={() => setViewMode('list')}
-                      title="Vue liste"
-                    >
-                      <Icon name="menu" size={15} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Projects grid / empty state */}
-              {loading ? (
-                <div className="client-loading-state">
-                  <div className="client-loading-spinner" />
-                  <span>Chargement de vos projets...</span>
-                </div>
-              ) : filteredProjects.length > 0 ? (
-                <div className={viewMode === 'list' ? 'client-projects-list' : 'client-projects-cards-grid'}>
-                  {filteredProjects.map((p) => {
-                    const initial = (p.nom?.[0] || 'P').toUpperCase();
-                    const { cls: statusClass, label: statusLabel } = getStatusBadge(p.statut);
-                    const av = avatarColor(p.nom);
-
-                    return (
-                      <div
-                        key={p.id}
-                        className="client-project-figma-card"
-                        onClick={() => setSelectedProject(p)}
-                      >
-                        <div className="client-prj-card-top">
-                          <div className="client-prj-card-initial" style={{ backgroundColor: av.bg, color: av.color }}>
-                            {initial}
-                          </div>
-                          <span className={`client-prj-status-badge ${statusClass}`}>{statusLabel}</span>
-                        </div>
-
-                        <div className="client-prj-card-code">{p.code || `PRJ - 00${p.id}`}</div>
-                        <h3 className="client-prj-card-title">{p.nom}</h3>
-                        <div className="client-prj-card-company">
-                          <Icon name="building" size={14} />
-                          <span>{p.clientNom || user?.raisonSociale || '—'}</span>
-                        </div>
-
-                        <div className="client-prj-card-meta-row">
-                          <div className="client-prj-meta-col">
-                            <span>Manager</span>
-                            <span>{p.managerNom || '—'}</span>
-                          </div>
-                          <div className="client-prj-meta-col">
-                            <span>Échéance</span>
-                            <span>{p.dateEcheance || '—'}</span>
-                          </div>
-                        </div>
-
-                        <div className="client-prj-card-progress">
-                          <div className="client-prj-card-progress-head">
-                            <span>Avancement global</span>
-                            <strong>{p.avancement || 0}%</strong>
-                          </div>
-                          <div className="client-progress-track">
-                            <div
-                              className="client-progress-fill"
-                              style={{ width: `${Math.min(100, Math.max(0, p.avancement || 0))}%` }}
-                            />
-                          </div>
-                        </div>
-
-                        <div className="client-prj-card-footer">
-                          <div className="client-prj-footer-left">
-                            <div className="client-prj-footer-item">
-                              <Icon name="folder" size={14} />
-                              <span>Accéder au projet</span>
-                            </div>
-                          </div>
-                          <span className="client-prj-footer-arrow">
-                            <Icon name="arrow" size={14} />
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : search !== '' || statusFilter !== 'Tous' ? (
-                <div className="client-empty-state">
-                  <div className="client-empty-icon">
-                    <Icon name="search" size={36} />
-                  </div>
-                  <h4>Aucun résultat</h4>
-                  <p>Aucun projet ne correspond à vos critères de recherche.</p>
-                  <button
-                    type="button"
-                    className="client-btn-filter"
-                    onClick={() => { setSearch(''); setStatusFilter('Tous'); }}
-                  >
-                    Réinitialiser les filtres
-                  </button>
-                </div>
-              ) : (
-                <div className="client-empty-state">
-                  <div className="client-empty-icon">
-                    <Icon name="folder" size={36} />
-                  </div>
-                  <h4>Aucun projet actif</h4>
-                  <p>
-                    Votre manager CBE créera votre espace projet dès le démarrage de votre mission.<br />
-                    Vous pouvez également soumettre une demande d'accompagnement.
-                  </p>
-                  <button type="button" className="client-btn-primary" onClick={() => openNewProjectRequest('projets')}>
-                    <Icon name="plus" size={15} />
-                    <span>Soumettre une demande</span>
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-
-          {/* ====================================================
-              TAB: RÉUNIONS
-              ==================================================== */}
-          {activeTab === 'reunions' && (
-            <>
-              <div className="client-category-tag">CALENDRIER</div>
-              <div className="client-page-header-row">
-                <div>
-                  <h1 className="client-page-title">Réunions</h1>
-                  <p className="client-page-subtitle">
-                    Planifiez et centralisez les échanges avec votre équipe CBE.
-                  </p>
-                </div>
-                <button type="button" className="client-btn-primary" onClick={() => setIsMeetingModalOpen(true)}>
-                  <Icon name="plus" size={16} />
-                  <span>Planifier une réunion</span>
-                </button>
-              </div>
-
-              {/* Weekly date strip — dynamic based on real calendar */}
-              <div className="client-week-strip">
-                <button
-                  type="button"
-                  className="client-week-arrow-btn"
-                  onClick={() => {
-                    const d = new Date(calYear, calMonth, selectedDayNum - 7);
-                    setCalYear(d.getFullYear());
-                    setCalMonth(d.getMonth());
-                    setSelectedDayNum(d.getDate());
-                  }}
-                >
-                  &lt;
-                </button>
-
-                <div className="client-week-days">
-                  {Array.from({ length: 7 }, (_, i) => {
-                    const d = new Date(calYear, calMonth, selectedDayNum - 3 + i);
-                    const dayNames = ['DIM', 'LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM'];
-                    return {
-                      dayName: dayNames[d.getDay()],
-                      num: d.getDate(),
-                      fullDate: d,
-                    };
-                  }).map((item) => (
-                    <div
-                      key={item.num + '-' + item.fullDate.getMonth()}
-                      className={`client-week-day-item ${selectedDayNum === item.num && item.fullDate.getMonth() === calMonth ? 'active' : ''}`}
-                      onClick={() => { setSelectedDayNum(item.num); setCalYear(item.fullDate.getFullYear()); setCalMonth(item.fullDate.getMonth()); }}
-                    >
-                      <span className="client-week-day-label">{item.dayName}</span>
-                      <span className="client-week-day-num">{item.num}</span>
-                      {selectedDayNum === item.num && item.fullDate.getMonth() === calMonth && (
-                        <span className="client-week-day-dot" />
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  className="client-week-arrow-btn"
-                  onClick={() => {
-                    const d = new Date(calYear, calMonth, selectedDayNum + 7);
-                    setCalYear(d.getFullYear());
-                    setCalMonth(d.getMonth());
-                    setSelectedDayNum(d.getDate());
-                  }}
-                >
-                  &gt;
-                </button>
-              </div>
-
-              {/* Meetings list + mini calendar */}
-              <div className="client-reunions-two-cols">
-                {/* Left: Meetings list */}
-                <div className="client-upcoming-box">
-                  <div className="client-upcoming-title">À venir</div>
-
-                  {reunionsLoading ? (
-                    <div className="client-loading-state">
-                      <div className="client-loading-spinner" />
-                      <span>Chargement...</span>
-                    </div>
-                  ) : reunions.length > 0 ? (
-                    <div className="client-meetings-list">
-                      {reunions.map((reu) => (
-                        <div key={reu.id} className="client-meeting-item-card">
-                          <div className="client-meeting-left">
-                            <div className="client-meeting-date-box">
-                              <span className="client-meeting-day-num">{reu.day}</span>
-                              <span className="client-meeting-month-name">{reu.month}</span>
-                            </div>
-                            <div className="client-meeting-details">
-                              <span className="client-meeting-time">{reu.time}</span>
-                              <h4 className="client-meeting-titre">{reu.titre}</h4>
-                              <span className="client-meeting-sub">{reu.subtitle}</span>
-                              <div className="client-meeting-attendee-tag">
-                                <span>Avec</span>
-                                <div className="client-attendee-circle">{reu.participantInit}</div>
-                                <strong>{reu.participantNom}</strong>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="client-meeting-right">
-                            <span className={`client-meeting-status-pill ${reu.maReponse === 'ACCEPTE' || reu.statut === 'CONFIRMEE' ? 'confirmee' : reu.maReponse === 'REFUSE' ? 'refusee' : 'enattente'}`}>
-                              {reu.maReponse === 'ACCEPTE'
-                                ? '• Acceptée'
-                                : reu.maReponse === 'REFUSE'
-                                  ? '• Refusée'
-                                  : '• En attente'}
-                            </span>
-                            {(!reu.maReponse || reu.maReponse === 'EN_ATTENTE') && reu.statut !== 'ANNULEE' && (
-                              <div className="client-rsvp-actions">
-                                <button type="button" className="client-rsvp-accept" onClick={() => handleRespondMeeting(reu.id, 'ACCEPTE')}>
-                                  Accepter
-                                </button>
-                                <button type="button" className="client-rsvp-refuse" onClick={() => handleRespondMeeting(reu.id, 'REFUSE')}>
-                                  Refuser
-                                </button>
-                              </div>
-                            )}
-                            {reu.lienVisio && (
-                              <a
-                                href={reu.lienVisio}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="client-btn-filter"
-                                style={{ padding: '6px 12px', fontSize: '12px', textDecoration: 'none' }}
-                              >
-                                Rejoindre visio
-                              </a>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="client-empty-state" style={{ padding: '40px 20px' }}>
-                      <div className="client-empty-icon">
-                        <Icon name="calendar" size={32} />
-                      </div>
-                      <h4>Aucune réunion planifiée</h4>
-                      <p>Planifiez un échange avec votre manager CBE en cliquant sur le bouton ci-dessus.</p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Right: Dynamic mini calendar */}
-                <div className="client-mini-calendar-card">
-                  <div className="client-mini-cal-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <button
-                      type="button"
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', fontSize: '16px', padding: '0 4px' }}
-                      onClick={() => {
-                        const d = new Date(calYear, calMonth - 1, 1);
-                        setCalYear(d.getFullYear());
-                        setCalMonth(d.getMonth());
-                      }}
-                    >
-                      ‹
-                    </button>
-                    <span style={{ fontWeight: 700, fontSize: '13px', textTransform: 'capitalize' }}>
-                      {calMonthLabel}
-                    </span>
-                    <button
-                      type="button"
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', fontSize: '16px', padding: '0 4px' }}
-                      onClick={() => {
-                        const d = new Date(calYear, calMonth + 1, 1);
-                        setCalYear(d.getFullYear());
-                        setCalMonth(d.getMonth());
-                      }}
-                    >
-                      ›
-                    </button>
-                  </div>
-
-                  <div className="client-mini-cal-weekdays">
-                    {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, i) => (
-                      <span key={i}>{d}</span>
-                    ))}
-                  </div>
-
-                  <div className="client-mini-cal-grid">
-                    {calendarDays.map((cell, i) => {
-                      const isToday =
-                        !cell.otherMonth &&
-                        cell.day === today.getDate() &&
-                        calYear === today.getFullYear() &&
-                        calMonth === today.getMonth();
-                      const hasMeeting = !cell.otherMonth && meetingDays.has(cell.day);
-                      return (
-                        <div
-                          key={i}
-                          className={`client-mini-cal-cell${cell.otherMonth ? ' other-month' : ''}${isToday ? ' active' : ''}`}
-                          style={hasMeeting && !isToday ? { fontWeight: 700, color: '#0284c7', position: 'relative' } : {}}
-                          title={hasMeeting ? 'Réunion ce jour' : undefined}
-                        >
-                          {cell.day}
-                          {hasMeeting && !cell.otherMonth && (
-                            <span style={{
-                              position: 'absolute', bottom: '2px', left: '50%',
-                              transform: 'translateX(-50%)',
-                              width: '4px', height: '4px', borderRadius: '50%',
-                              background: '#0284c7', display: 'block'
-                            }} />
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="client-mini-cal-legend">
-                    <div className="client-cal-legend-item">
-                      <span className="client-legend-dot blue" />
-                      <span>Réunion planifiée</span>
-                    </div>
-                    <div className="client-cal-legend-item">
-                      <span className="client-legend-dot cyan" />
-                      <span>Aujourd'hui</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* ====================================================
-              TAB: DEMANDES
-              ==================================================== */}
-          {activeTab === 'demandes' && (
-            <>
-              <div className="client-category-tag">SUIVI</div>
-              <div className="client-page-header-row">
-                <div>
-                  <h1 className="client-page-title">Mes demandes</h1>
-                  <p className="client-page-subtitle">
-                    Suivez les demandes d'accompagnement transmises à votre équipe CBE.
-                  </p>
-                </div>
-                <button type="button" className="client-btn-primary" onClick={() => openNewProjectRequest('demandes')}>
-                  <Icon name="plus" size={16} />
-                  <span>Nouvelle demande</span>
-                </button>
-              </div>
-
-              {demandesLoading ? (
-                <div className="client-loading-state">
-                  <div className="client-loading-spinner" />
-                  <span>Chargement de vos demandes...</span>
-                </div>
-              ) : demandes.length === 0 ? (
-                <div className="client-empty-state">
-                  <div className="client-empty-icon">
-                    <Icon name="send" size={36} />
-                  </div>
-                  <h4>Aucune demande</h4>
-                  <p>Soumettez une demande d'accompagnement pour qu'elle apparaisse ici et dans l'espace admin CBE.</p>
-                  <button type="button" className="client-btn-primary" onClick={() => openNewProjectRequest('demandes')}>
-                    <Icon name="plus" size={15} />
-                    <span>Soumettre une demande</span>
-                  </button>
-                </div>
-              ) : (
+              {activeTab === 'projets' && (
                 <>
-                  {/* Filtres par type et par statut */}
-                  <div className="client-demandes-filters">
-                    <select
-                      className="client-form-select"
-                      value={demandeTypeFilter}
-                      onChange={(e) => setDemandeTypeFilter(e.target.value)}
-                      aria-label="Filtrer par type"
-                    >
-                      <option value="TOUS">Tous les types</option>
-                      <option value="NOUVEAU_PROJET">Demande de projet</option>
-                      <option value="EVOLUTION">Demande d'évolution</option>
-                    </select>
-                    <select
-                      className="client-form-select"
-                      value={demandeStatusFilter}
-                      onChange={(e) => setDemandeStatusFilter(e.target.value)}
-                      aria-label="Filtrer par statut"
-                    >
-                      <option value="TOUS">Tous les statuts</option>
-                      <option value="EN_ATTENTE">En attente</option>
-                      <option value="ACCEPTEE">Acceptée</option>
-                      <option value="REUNION_PLANIFIEE">Réunion planifiée</option>
-                      <option value="REFUSEE">Refusée</option>
-                      <option value="CONVERTIE_EN_PROJET">Convertie en projet</option>
-                    </select>
+                  <div className="client-category-tag">PORTEFEUILLE</div>
+                  <div className="client-page-header-row">
+                    <div>
+                      <h1 className="client-page-title">Mes Projets</h1>
+                      <p className="client-page-subtitle">
+                        Suivez l'avancement de vos projets et validez les étapes qui vous sont soumises.
+                      </p>
+                    </div>
+                    <button type="button" className="client-btn-primary" onClick={() => openNewProjectRequest('projets')}>
+                      <Icon name="plus" size={16} />
+                      <span>Demander un projet</span>
+                    </button>
                   </div>
 
-                  {filteredDemandes.length === 0 ? (
-                    <div className="client-empty-state">
-                      <div className="client-empty-icon">
-                        <Icon name="filter" size={36} />
+                  {/* Filter bar */}
+                  <div className="client-filter-bar">
+                    <div className="client-filter-left">
+                      <div className="client-filter-search-input">
+                        <Icon name="search" size={15} />
+                        <input
+                          type="text"
+                          placeholder="Rechercher..."
+                          value={search}
+                          onChange={(e) => setSearch(e.target.value)}
+                        />
                       </div>
-                      <h4>Aucun résultat</h4>
-                      <p>Aucune demande ne correspond à ces filtres.</p>
+                    </div>
+
+                    <div className="client-filter-right" ref={filterRef}>
                       <button
                         type="button"
                         className="client-btn-filter"
-                        onClick={() => { setDemandeTypeFilter('TOUS'); setDemandeStatusFilter('TOUS'); }}
+                        onClick={() => setShowFilterMenu((prev) => !prev)}
+                      >
+                        <Icon name="filter" size={15} />
+                        <span>Filtres {statusFilter !== 'Tous' && `(${statusFilter})`}</span>
+                      </button>
+
+                      {showFilterMenu && (
+                        <div className="client-filter-dropdown-menu">
+                          {['Tous', 'Actif', 'En pause', 'Archivé'].map((status) => (
+                            <button
+                              key={status}
+                              type="button"
+                              className={`client-filter-option ${statusFilter === status ? 'active' : ''}`}
+                              onClick={() => { setStatusFilter(status); setShowFilterMenu(false); }}
+                            >
+                              {status}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      <button type="button" className="client-btn-filter" onClick={handleExportCSV} title="Exporter CSV">
+                        <Icon name="download" size={15} />
+                        <span>Exporter</span>
+                      </button>
+
+                      <div className="client-view-toggle">
+                        <button
+                          type="button"
+                          className={`client-toggle-btn ${viewMode === 'grid' ? 'active' : ''}`}
+                          onClick={() => setViewMode('grid')}
+                          title="Vue grille"
+                        >
+                          <Icon name="grid" size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className={`client-toggle-btn ${viewMode === 'list' ? 'active' : ''}`}
+                          onClick={() => setViewMode('list')}
+                          title="Vue liste"
+                        >
+                          <Icon name="menu" size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Projects grid / empty state */}
+                  {loading ? (
+                    <div className="client-loading-state">
+                      <div className="client-loading-spinner" />
+                      <span>Chargement de vos projets...</span>
+                    </div>
+                  ) : filteredProjects.length > 0 ? (
+                    <div className={viewMode === 'list' ? 'client-projects-list' : 'client-projects-cards-grid'}>
+                      {filteredProjects.map((p) => {
+                        const initial = (p.nom?.[0] || 'P').toUpperCase();
+                        const { cls: statusClass, label: statusLabel } = getStatusBadge(p.statut);
+                        const av = avatarColor(p.nom);
+
+                        return (
+                          <div
+                            key={p.id}
+                            className="client-project-figma-card"
+                            onClick={() => setSelectedProject(p)}
+                          >
+                            <div className="client-prj-card-top">
+                              <div className="client-prj-card-initial" style={{ backgroundColor: av.bg, color: av.color }}>
+                                {initial}
+                              </div>
+                              <span className={`client-prj-status-badge ${statusClass}`}>{statusLabel}</span>
+                            </div>
+
+                            <div className="client-prj-card-code">{p.code || `PRJ - 00${p.id}`}</div>
+                            <h3 className="client-prj-card-title">{p.nom}</h3>
+                            <div className="client-prj-card-company">
+                              <Icon name="building" size={14} />
+                              <span>{p.clientNom || user?.raisonSociale || '—'}</span>
+                            </div>
+
+                            <div className="client-prj-card-meta-row">
+                              <div className="client-prj-meta-col">
+                                <span>Manager</span>
+                                <span>{p.managerNom || '—'}</span>
+                              </div>
+                              <div className="client-prj-meta-col">
+                                <span>Échéance</span>
+                                <span>{p.dateEcheance || '—'}</span>
+                              </div>
+                            </div>
+
+                            <div className="client-prj-card-progress">
+                              <div className="client-prj-card-progress-head">
+                                <span>Avancement global</span>
+                                <strong>{p.avancement || 0}%</strong>
+                              </div>
+                              <div className="client-progress-track">
+                                <div
+                                  className="client-progress-fill"
+                                  style={{ width: `${Math.min(100, Math.max(0, p.avancement || 0))}%` }}
+                                />
+                              </div>
+                            </div>
+
+                            <div className="client-prj-card-footer">
+                              <div className="client-prj-footer-left">
+                                <div className="client-prj-footer-item">
+                                  <Icon name="folder" size={14} />
+                                  <span>Accéder au projet</span>
+                                </div>
+                              </div>
+                              <span className="client-prj-footer-arrow">
+                                <Icon name="arrow" size={14} />
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : search !== '' || statusFilter !== 'Tous' ? (
+                    <div className="client-empty-state">
+                      <div className="client-empty-icon">
+                        <Icon name="search" size={36} />
+                      </div>
+                      <h4>Aucun résultat</h4>
+                      <p>Aucun projet ne correspond à vos critères de recherche.</p>
+                      <button
+                        type="button"
+                        className="client-btn-filter"
+                        onClick={() => { setSearch(''); setStatusFilter('Tous'); }}
                       >
                         Réinitialiser les filtres
                       </button>
                     </div>
                   ) : (
-                    <div className="client-demandes-list">
-                      {filteredDemandes.map((d) => {
-                        const st = getDemandeStatus(d.statut);
-                        const statut = (d.statut || '').toUpperCase();
-                        const isConvertie = statut === 'CONVERTIE' || statut === 'CONVERTIE_EN_PROJET';
-                        const expanded = expandedDemandeId === d.id;
-                        return (
-                          <div key={d.id} className="client-demande-card">
-                            <div style={{ minWidth: 0, flex: 1 }}>
-                              <span className="client-demande-type">{demandeTypeLabel(d.type)}</span>
-                              <h3>{d.titre}</h3>
-
-                              {expanded && (
-                                <>
-                                  {d.description && <p className="client-demande-desc">{d.description}</p>}
-                                  <span className="client-demande-meta">
-                                    {d.createdAt ? `Envoyée le ${new Date(d.createdAt).toLocaleDateString('fr-FR')}` : ''}
-                                    {d.echeanceSouhaitee ? ` · Échéance souhaitée ${d.echeanceSouhaitee}` : ''}
-                                  </span>
-                                  {statut === 'REFUSEE' && d.commentaire && (
-                                    <p className="client-demande-desc"><strong>Motif du refus :</strong> {d.commentaire}</p>
-                                  )}
-                                  {d.reunionTitre && (
-                                    <p className="client-demande-desc">
-                                      <strong>Réunion :</strong> {d.reunionTitre}
-                                      {d.reunionDateDebut ? ` · ${new Date(d.reunionDateDebut).toLocaleString('fr-FR')}` : ''}
-                                    </p>
-                                  )}
-                                  {isConvertie && d.projetCreeNom && (
-                                    <p className="client-demande-desc">
-                                      <strong>Projet créé :</strong> {d.projetCreeCode ? `[${d.projetCreeCode}] ` : ''}{d.projetCreeNom}
-                                    </p>
-                                  )}
-                                </>
-                              )}
-                            </div>
-
-                            <div className="client-demande-side">
-                              <span className={`client-demande-status ${st.cls}`}>{st.label}</span>
-                              <button
-                                type="button"
-                                className="client-btn-filter"
-                                onClick={() => setExpandedDemandeId(expanded ? null : d.id)}
-                              >
-                                {expanded ? 'Masquer' : 'Détail'}
-                              </button>
-                              {isConvertie && d.projetCreeId && (
-                                <button
-                                  type="button"
-                                  className="client-btn-filter"
-                                  onClick={() => setSelectedProject({
-                                    id: d.projetCreeId,
-                                    nom: d.projetCreeNom,
-                                    code: d.projetCreeCode,
-                                  })}
-                                >
-                                  Voir le projet
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
+                    <div className="client-empty-state">
+                      <div className="client-empty-icon">
+                        <Icon name="folder" size={36} />
+                      </div>
+                      <h4>Aucun projet actif</h4>
+                      <p>
+                        Votre manager CBE créera votre espace projet dès le démarrage de votre mission.<br />
+                        Vous pouvez également soumettre une demande d'accompagnement.
+                      </p>
+                      <button type="button" className="client-btn-primary" onClick={() => openNewProjectRequest('projets')}>
+                        <Icon name="plus" size={15} />
+                        <span>Soumettre une demande</span>
+                      </button>
                     </div>
                   )}
                 </>
               )}
-            </>
-          )}
 
-          {/* ====================================================
-              TAB: DEMANDE D'AJOUT (Remplace Tâches)
+              {/* ====================================================
+              TAB: RÉUNIONS
               ==================================================== */}
-          {activeTab === 'ajout' && (
-            <>
-              <div className="client-category-tag">COLLABORATION</div>
-              <div className="client-page-header-row">
-                <div>
-                  <h1 className="client-page-title">Nouvelle demande</h1>
-                  <p className="client-page-subtitle">
-                    Décrivez le nouveau projet que vous souhaitez confier à l'équipe CBE.
-                  </p>
-                </div>
-              </div>
+              {activeTab === 'reunions' && (
+                <>
+                  <div className="client-category-tag">CALENDRIER</div>
+                  <div className="client-page-header-row">
+                    <div>
+                      <h1 className="client-page-title">Réunions</h1>
+                      <p className="client-page-subtitle">
+                        Planifiez et centralisez les échanges avec votre équipe CBE.
+                      </p>
+                    </div>
+                    <button type="button" className="client-btn-primary" onClick={() => setIsMeetingModalOpen(true)}>
+                      <Icon name="plus" size={16} />
+                      <span>Planifier une réunion</span>
+                    </button>
+                  </div>
 
-              <ClientAddRequestForm
-                onCreated={() => {
-                  fetchClientDemandes();
-                  fetchClientProjects();
-                  setActiveTab('demandes');
-                }}
-                onCancel={() => setActiveTab(ajoutOrigin)}
-              />
-            </>
-          )}
+                  {/* Weekly date strip — dynamic based on real calendar */}
+                  <div className="client-week-strip">
+                    <button
+                      type="button"
+                      className="client-week-arrow-btn"
+                      onClick={() => {
+                        const d = new Date(calYear, calMonth, selectedDayNum - 7);
+                        setCalYear(d.getFullYear());
+                        setCalMonth(d.getMonth());
+                        setSelectedDayNum(d.getDate());
+                      }}
+                    >
+                      &lt;
+                    </button>
 
-          {/* ====================================================
-              TAB: DOCUMENTS
-              ==================================================== */}
-          {activeTab === 'documents' && (
-            <>
-              <div className="client-category-tag">ESPACE DOCUMENTAIRE</div>
-              <div className="client-page-header-row">
-                <div>
-                  <h1 className="client-page-title">Mes documents</h1>
-                  <p className="client-page-subtitle">
-                    Consultez les fichiers de vos projets. Le dépôt se fait depuis le détail d’un projet.
-                  </p>
-                </div>
-              </div>
-
-              {documentsLoading ? (
-                <div className="client-loading-state">
-                  <div className="client-loading-spinner" />
-                  <span>Chargement des documents...</span>
-                </div>
-              ) : documents.length > 0 ? (
-                <div className="client-docs-list">
-                  {documents.map((doc) => (
-                    <div key={doc.id} className="client-doc-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                        <div className="client-doc-icon" style={{ background: '#eff6ff', color: '#0284c7', width: '38px', height: '38px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                          <Icon name="file" size={20} />
+                    <div className="client-week-days">
+                      {Array.from({ length: 7 }, (_, i) => {
+                        const d = new Date(calYear, calMonth, selectedDayNum - 3 + i);
+                        const dayNames = ['DIM', 'LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM'];
+                        return {
+                          dayName: dayNames[d.getDay()],
+                          num: d.getDate(),
+                          fullDate: d,
+                        };
+                      }).map((item) => (
+                        <div
+                          key={item.num + '-' + item.fullDate.getMonth()}
+                          className={`client-week-day-item ${selectedDayNum === item.num && item.fullDate.getMonth() === calMonth ? 'active' : ''}`}
+                          onClick={() => { setSelectedDayNum(item.num); setCalYear(item.fullDate.getFullYear()); setCalMonth(item.fullDate.getMonth()); }}
+                        >
+                          <span className="client-week-day-label">{item.dayName}</span>
+                          <span className="client-week-day-num">{item.num}</span>
+                          {selectedDayNum === item.num && item.fullDate.getMonth() === calMonth && (
+                            <span className="client-week-day-dot" />
+                          )}
                         </div>
-                        <div className="client-doc-info">
-                          <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: '#0f172a' }}>
-                            {doc.nom || doc.titre || 'Document'}
-                          </h3>
-                          <span style={{ fontSize: '12px', color: '#64748b' }}>
-                            {doc.projetNom ? `Projet : ${doc.projetNom}` : ''}
-                          </span>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="client-week-arrow-btn"
+                      onClick={() => {
+                        const d = new Date(calYear, calMonth, selectedDayNum + 7);
+                        setCalYear(d.getFullYear());
+                        setCalMonth(d.getMonth());
+                        setSelectedDayNum(d.getDate());
+                      }}
+                    >
+                      &gt;
+                    </button>
+                  </div>
+
+                  {/* Meetings list + mini calendar */}
+                  <div className="client-reunions-two-cols">
+                    {/* Left: Meetings list */}
+                    <div className="client-upcoming-box">
+                      <div className="client-upcoming-title">À venir</div>
+
+                      {reunionsLoading ? (
+                        <div className="client-loading-state">
+                          <div className="client-loading-spinner" />
+                          <span>Chargement...</span>
+                        </div>
+                      ) : reunions.length > 0 ? (
+                        <div className="client-meetings-list">
+                          {reunions.map((reu) => (
+                            <div key={reu.id} className="client-meeting-item-card">
+                              <div className="client-meeting-left">
+                                <div className="client-meeting-date-box">
+                                  <span className="client-meeting-day-num">{reu.day}</span>
+                                  <span className="client-meeting-month-name">{reu.month}</span>
+                                </div>
+                                <div className="client-meeting-details">
+                                  <span className="client-meeting-time">{reu.time}</span>
+                                  <h4 className="client-meeting-titre">{reu.titre}</h4>
+                                  <span className="client-meeting-sub">{reu.subtitle}</span>
+                                  <div className="client-meeting-attendee-tag">
+                                    <span>Avec</span>
+                                    <div className="client-attendee-circle">{reu.participantInit}</div>
+                                    <strong>{reu.participantNom}</strong>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="client-meeting-right">
+                                <span className={`client-meeting-status-pill ${reu.maReponse === 'ACCEPTE' || reu.statut === 'CONFIRMEE' ? 'confirmee' : reu.maReponse === 'REFUSE' ? 'refusee' : 'enattente'}`}>
+                                  {reu.maReponse === 'ACCEPTE'
+                                    ? '• Acceptée'
+                                    : reu.maReponse === 'REFUSE'
+                                      ? '• Refusée'
+                                      : '• En attente'}
+                                </span>
+                                {(!reu.maReponse || reu.maReponse === 'EN_ATTENTE') && reu.statut !== 'ANNULEE' && (
+                                  <div className="client-rsvp-actions">
+                                    <button type="button" className="client-rsvp-accept" onClick={() => handleRespondMeeting(reu.id, 'ACCEPTE')}>
+                                      Accepter
+                                    </button>
+                                    <button type="button" className="client-rsvp-refuse" onClick={() => handleRespondMeeting(reu.id, 'REFUSE')}>
+                                      Refuser
+                                    </button>
+                                  </div>
+                                )}
+                                {reu.lienVisio && (
+                                  <a
+                                    href={reu.lienVisio}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="client-btn-filter"
+                                    style={{ padding: '6px 12px', fontSize: '12px', textDecoration: 'none' }}
+                                  >
+                                    Rejoindre visio
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="client-empty-state" style={{ padding: '40px 20px' }}>
+                          <div className="client-empty-icon">
+                            <Icon name="calendar" size={32} />
+                          </div>
+                          <h4>Aucune réunion planifiée</h4>
+                          <p>Planifiez un échange avec votre manager CBE en cliquant sur le bouton ci-dessus.</p>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Right: Dynamic mini calendar */}
+                    <div className="client-mini-calendar-card">
+                      <div className="client-mini-cal-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <button
+                          type="button"
+                          style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', fontSize: '16px', padding: '0 4px' }}
+                          onClick={() => {
+                            const d = new Date(calYear, calMonth - 1, 1);
+                            setCalYear(d.getFullYear());
+                            setCalMonth(d.getMonth());
+                          }}
+                        >
+                          ‹
+                        </button>
+                        <span style={{ fontWeight: 700, fontSize: '13px', textTransform: 'capitalize' }}>
+                          {calMonthLabel}
+                        </span>
+                        <button
+                          type="button"
+                          style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', fontSize: '16px', padding: '0 4px' }}
+                          onClick={() => {
+                            const d = new Date(calYear, calMonth + 1, 1);
+                            setCalYear(d.getFullYear());
+                            setCalMonth(d.getMonth());
+                          }}
+                        >
+                          ›
+                        </button>
+                      </div>
+
+                      <div className="client-mini-cal-weekdays">
+                        {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, i) => (
+                          <span key={i}>{d}</span>
+                        ))}
+                      </div>
+
+                      <div className="client-mini-cal-grid">
+                        {calendarDays.map((cell, i) => {
+                          const isToday =
+                            !cell.otherMonth &&
+                            cell.day === today.getDate() &&
+                            calYear === today.getFullYear() &&
+                            calMonth === today.getMonth();
+                          const hasMeeting = !cell.otherMonth && meetingDays.has(cell.day);
+                          return (
+                            <div
+                              key={i}
+                              className={`client-mini-cal-cell${cell.otherMonth ? ' other-month' : ''}${isToday ? ' active' : ''}`}
+                              style={hasMeeting && !isToday ? { fontWeight: 700, color: '#0284c7', position: 'relative' } : {}}
+                              title={hasMeeting ? 'Réunion ce jour' : undefined}
+                            >
+                              {cell.day}
+                              {hasMeeting && !cell.otherMonth && (
+                                <span style={{
+                                  position: 'absolute', bottom: '2px', left: '50%',
+                                  transform: 'translateX(-50%)',
+                                  width: '4px', height: '4px', borderRadius: '50%',
+                                  background: '#0284c7', display: 'block'
+                                }} />
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="client-mini-cal-legend">
+                        <div className="client-cal-legend-item">
+                          <span className="client-legend-dot blue" />
+                          <span>Réunion planifiée</span>
+                        </div>
+                        <div className="client-cal-legend-item">
+                          <span className="client-legend-dot cyan" />
+                          <span>Aujourd'hui</span>
                         </div>
                       </div>
-                      <button type="button" className="client-btn-filter" onClick={() => handleDownloadDocument(doc)} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                        <Icon name="download" size={14} />
-                        <span>Télécharger</span>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* ====================================================
+              TAB: DEMANDES
+              ==================================================== */}
+              {activeTab === 'demandes' && (
+                <>
+                  <div className="client-category-tag">SUIVI</div>
+                  <div className="client-page-header-row">
+                    <div>
+                      <h1 className="client-page-title">Mes demandes</h1>
+                      <p className="client-page-subtitle">
+                        Suivez les demandes d'accompagnement transmises à votre équipe CBE.
+                      </p>
+                    </div>
+                    <button type="button" className="client-btn-primary" onClick={() => openNewProjectRequest('demandes')}>
+                      <Icon name="plus" size={16} />
+                      <span>Nouvelle demande</span>
+                    </button>
+                  </div>
+
+                  {demandesLoading ? (
+                    <div className="client-loading-state">
+                      <div className="client-loading-spinner" />
+                      <span>Chargement de vos demandes...</span>
+                    </div>
+                  ) : demandes.length === 0 ? (
+                    <div className="client-empty-state">
+                      <div className="client-empty-icon">
+                        <Icon name="send" size={36} />
+                      </div>
+                      <h4>Aucune demande</h4>
+                      <p>Soumettez une demande d'accompagnement pour qu'elle apparaisse ici et dans l'espace admin CBE.</p>
+                      <button type="button" className="client-btn-primary" onClick={() => openNewProjectRequest('demandes')}>
+                        <Icon name="plus" size={15} />
+                        <span>Soumettre une demande</span>
                       </button>
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="client-empty-state">
-                  <div className="client-empty-icon">
-                    <Icon name="file" size={36} />
-                  </div>
-                  <h4>Aucun document</h4>
-                  <p>Les fichiers déposés sur vos projets apparaîtront ici.</p>
-                </div>
-              )}
-            </>
-          )}
-
-          {/* ====================================================
-              TAB: VUE D'ENSEMBLE
-              ==================================================== */}
-          {activeTab === 'overview' && (
-            <>
-              <div className="client-welcome-hero">
-                <div>
-                  <h2>Bienvenue, {clientFullName} 👋</h2>
-                  <p>
-                    Suivez en temps réel vos projets, validez les étapes qui vous sont soumises
-                    et collaborez en toute sécurité avec votre équipe CBE dédiée.
-                  </p>
-                </div>
-                <div className="client-welcome-shield">
-                  <Icon name="shield" size={16} />
-                  <span>Espace client sécurisé</span>
-                </div>
-              </div>
-
-              {/* KPI cards */}
-              <div className="client-kpi-grid">
-                <div className="client-kpi-card">
-                  <div className="client-kpi-icon-wrap" style={{ backgroundColor: '#eff6ff', color: '#0284c7' }}>
-                    <Icon name="folder" size={20} />
-                  </div>
-                  <div>
-                    <div className="client-kpi-val">{projects.length}</div>
-                    <div className="client-kpi-lbl">Projets suivis</div>
-                  </div>
-                </div>
-
-                <div className="client-kpi-card">
-                  <div className="client-kpi-icon-wrap" style={{ backgroundColor: '#fffbeb', color: '#d97706' }}>
-                    <Icon name="check" size={20} />
-                  </div>
-                  <div>
-                    <div className="client-kpi-val">{stepsToValidate}</div>
-                    <div className="client-kpi-lbl">
-                      Étape{stepsToValidate !== 1 ? 's' : ''} à valider
-                    </div>
-                  </div>
-                </div>
-
-                <div className="client-kpi-card">
-                  <div className="client-kpi-icon-wrap" style={{ backgroundColor: '#ecfdf5', color: '#059669' }}>
-                    <Icon name="calendar" size={20} />
-                  </div>
-                  <div>
-                    <div className="client-kpi-val">{reunions.length}</div>
-                    <div className="client-kpi-lbl">Réunions prévues</div>
-                  </div>
-                </div>
-
-                <div className="client-kpi-card">
-                  <div className="client-kpi-icon-wrap" style={{ backgroundColor: '#f5f3ff', color: '#7c3aed' }}>
-                    <Icon name="file" size={20} />
-                  </div>
-                  <div>
-                    <div className="client-kpi-val">
-                      {projects.filter((p) => ['ACTIF', 'EN_COURS'].includes((p.statut || '').toUpperCase())).length}
-                    </div>
-                    <div className="client-kpi-lbl">Projets en cours</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Quick access: recent projects + upcoming meetings */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '24px' }}>
-                {/* Recent projects */}
-                <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '20px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                    <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0 }}>Projets récents</h3>
-                    <button
-                      type="button"
-                      style={{ border: 'none', background: 'transparent', color: '#0284c7', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}
-                      onClick={() => setActiveTab('projets')}
-                    >
-                      Voir tout &rarr;
-                    </button>
-                  </div>
-
-                  {loading ? (
-                    <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: '13px' }}>Chargement...</div>
-                  ) : projects.length > 0 ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                      {projects.slice(0, 3).map((p) => {
-                        const { label } = getStatusBadge(p.statut);
-                        return (
-                          <div
-                            key={p.id}
-                            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', border: '1px solid #f1f5f9', borderRadius: '8px', cursor: 'pointer' }}
-                            onClick={() => setSelectedProject(p)}
-                          >
-                            <div>
-                              <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{p.nom}</strong>
-                              <div style={{ fontSize: '12px', color: '#64748b' }}>Manager : {p.managerNom || '—'}</div>
-                            </div>
-                            <div style={{ textAlign: 'right' }}>
-                              <span style={{ fontSize: '12px', color: '#0284c7', fontWeight: 700 }}>{p.avancement || 0}%</span>
-                              <div style={{ fontSize: '11px', color: '#94a3b8' }}>{label}</div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
                   ) : (
-                    <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: '13px', padding: '20px 0' }}>
-                      Aucun projet rattaché à votre compte.
-                    </div>
-                  )}
-                </div>
+                    <>
+                      {/* Filtres par type et par statut */}
+                      <div className="client-demandes-filters">
+                        <select
+                          className="client-form-select"
+                          value={demandeTypeFilter}
+                          onChange={(e) => setDemandeTypeFilter(e.target.value)}
+                          aria-label="Filtrer par type"
+                        >
+                          <option value="TOUS">Tous les types</option>
+                          <option value="NOUVEAU_PROJET">Demande de projet</option>
+                          <option value="EVOLUTION">Demande d'évolution</option>
+                        </select>
+                        <select
+                          className="client-form-select"
+                          value={demandeStatusFilter}
+                          onChange={(e) => setDemandeStatusFilter(e.target.value)}
+                          aria-label="Filtrer par statut"
+                        >
+                          <option value="TOUS">Tous les statuts</option>
+                          <option value="EN_ATTENTE">En attente</option>
+                          <option value="ACCEPTEE">Acceptée</option>
+                          <option value="REUNION_PLANIFIEE">Réunion planifiée</option>
+                          <option value="REFUSEE">Refusée</option>
+                          <option value="CONVERTIE_EN_PROJET">Convertie en projet</option>
+                        </select>
+                      </div>
 
-                {/* Upcoming meetings */}
-                <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '20px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                    <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0 }}>Prochains rendez-vous</h3>
-                    <button
-                      type="button"
-                      style={{ border: 'none', background: 'transparent', color: '#0284c7', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}
-                      onClick={() => setActiveTab('reunions')}
-                    >
-                      Calendrier &rarr;
-                    </button>
+                      {filteredDemandes.length === 0 ? (
+                        <div className="client-empty-state">
+                          <div className="client-empty-icon">
+                            <Icon name="filter" size={36} />
+                          </div>
+                          <h4>Aucun résultat</h4>
+                          <p>Aucune demande ne correspond à ces filtres.</p>
+                          <button
+                            type="button"
+                            className="client-btn-filter"
+                            onClick={() => { setDemandeTypeFilter('TOUS'); setDemandeStatusFilter('TOUS'); }}
+                          >
+                            Réinitialiser les filtres
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="client-demandes-list">
+                          {filteredDemandes.map((d) => {
+                            const st = getDemandeStatus(d.statut);
+                            const statut = (d.statut || '').toUpperCase();
+                            const isConvertie = statut === 'CONVERTIE' || statut === 'CONVERTIE_EN_PROJET';
+                            const expanded = expandedDemandeId === d.id;
+                            return (
+                              <div key={d.id} className="client-demande-card">
+                                <div style={{ minWidth: 0, flex: 1 }}>
+                                  <span className="client-demande-type">{demandeTypeLabel(d.type)}</span>
+                                  <h3>{d.titre}</h3>
+
+                                  {expanded && (
+                                    <>
+                                      {d.description && <p className="client-demande-desc">{d.description}</p>}
+                                      <span className="client-demande-meta">
+                                        {d.createdAt ? `Envoyée le ${new Date(d.createdAt).toLocaleDateString('fr-FR')}` : ''}
+                                        {d.echeanceSouhaitee ? ` · Échéance souhaitée ${d.echeanceSouhaitee}` : ''}
+                                      </span>
+                                      {statut === 'REFUSEE' && d.commentaire && (
+                                        <p className="client-demande-desc"><strong>Motif du refus :</strong> {d.commentaire}</p>
+                                      )}
+                                      {d.reunionTitre && (
+                                        <p className="client-demande-desc">
+                                          <strong>Réunion :</strong> {d.reunionTitre}
+                                          {d.reunionDateDebut ? ` · ${new Date(d.reunionDateDebut).toLocaleString('fr-FR')}` : ''}
+                                        </p>
+                                      )}
+                                      {isConvertie && d.projetCreeNom && (
+                                        <p className="client-demande-desc">
+                                          <strong>Projet créé :</strong> {d.projetCreeCode ? `[${d.projetCreeCode}] ` : ''}{d.projetCreeNom}
+                                        </p>
+                                      )}
+                                    </>
+                                  )}
+                                </div>
+
+                                <div className="client-demande-side">
+                                  <span className={`client-demande-status ${st.cls}`}>{st.label}</span>
+                                  <button
+                                    type="button"
+                                    className="client-btn-filter"
+                                    onClick={() => setExpandedDemandeId(expanded ? null : d.id)}
+                                  >
+                                    {expanded ? 'Masquer' : 'Détail'}
+                                  </button>
+                                  {isConvertie && d.projetCreeId && (
+                                    <button
+                                      type="button"
+                                      className="client-btn-filter"
+                                      onClick={() => setSelectedProject({
+                                        id: d.projetCreeId,
+                                        nom: d.projetCreeNom,
+                                        code: d.projetCreeCode,
+                                      })}
+                                    >
+                                      Voir le projet
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+
+              {/* ====================================================
+              TAB: DEMANDE D'AJOUT (Remplace Tâches)
+              ==================================================== */}
+              {activeTab === 'ajout' && (
+                <>
+                  <div className="client-category-tag">COLLABORATION</div>
+                  <div className="client-page-header-row">
+                    <div>
+                      <h1 className="client-page-title">Nouvelle demande</h1>
+                      <p className="client-page-subtitle">
+                        Décrivez le nouveau projet que vous souhaitez confier à l'équipe CBE.
+                      </p>
+                    </div>
                   </div>
 
-                  {reunionsLoading ? (
-                    <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: '13px' }}>Chargement...</div>
-                  ) : reunions.length > 0 ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                      {reunions.slice(0, 3).map((r) => (
-                        <div
-                          key={r.id}
-                          style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', border: '1px solid #f1f5f9', borderRadius: '8px' }}
-                        >
-                          <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: '#eff6ff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#0284c7', flexShrink: 0 }}>
-                            <strong style={{ fontSize: '14px', lineHeight: 1 }}>{r.day}</strong>
-                            <span style={{ fontSize: '8px', fontWeight: 700 }}>{r.month}</span>
+                  <ClientAddRequestForm
+                    onCreated={() => {
+                      fetchClientDemandes();
+                      fetchClientProjects();
+                      setActiveTab('demandes');
+                    }}
+                    onCancel={() => setActiveTab(ajoutOrigin)}
+                  />
+                </>
+              )}
+
+              {/* ====================================================
+              TAB: DOCUMENTS
+              ==================================================== */}
+              {activeTab === 'documents' && (
+                <>
+                  <div className="client-category-tag">ESPACE DOCUMENTAIRE</div>
+                  <div className="client-page-header-row">
+                    <div>
+                      <h1 className="client-page-title">Mes documents</h1>
+                      <p className="client-page-subtitle">
+                        Consultez les fichiers de vos projets. Le dépôt se fait depuis le détail d’un projet.
+                      </p>
+                    </div>
+                  </div>
+
+                  {documentsLoading ? (
+                    <div className="client-loading-state">
+                      <div className="client-loading-spinner" />
+                      <span>Chargement des documents...</span>
+                    </div>
+                  ) : documents.length > 0 ? (
+                    <div className="client-docs-list">
+                      {documents.map((doc) => (
+                        <div key={doc.id} className="client-doc-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                            <div className="client-doc-icon" style={{ background: '#eff6ff', color: '#0284c7', width: '38px', height: '38px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                              <Icon name="file" size={20} />
+                            </div>
+                            <div className="client-doc-info">
+                              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: '#0f172a' }}>
+                                {doc.nom || doc.titre || 'Document'}
+                              </h3>
+                              <span style={{ fontSize: '12px', color: '#64748b' }}>
+                                {doc.projetNom ? `Projet : ${doc.projetNom}` : ''}
+                              </span>
+                            </div>
                           </div>
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: '13px', fontWeight: 600, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.titre}</div>
-                            <div style={{ fontSize: '11.5px', color: '#64748b' }}>{r.time}</div>
-                          </div>
+                          <button type="button" className="client-btn-filter" onClick={() => handleDownloadDocument(doc)} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                            <Icon name="download" size={14} />
+                            <span>Télécharger</span>
+                          </button>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: '13px', padding: '20px 0' }}>
-                      Aucune réunion planifiée.
+                    <div className="client-empty-state">
+                      <div className="client-empty-icon">
+                        <Icon name="file" size={36} />
+                      </div>
+                      <h4>Aucun document</h4>
+                      <p>Les fichiers déposés sur vos projets apparaîtront ici.</p>
                     </div>
                   )}
-                </div>
-              </div>
-            </>
-          )}
+                </>
+              )}
 
-          {/* ====================================================
+              {/* ====================================================
+              TAB: VUE D'ENSEMBLE
+              ==================================================== */}
+              {activeTab === 'overview' && (
+                <>
+                  <div className="client-welcome-hero">
+                    <div>
+                      <h2>Bienvenue, {clientFullName} 👋</h2>
+                      <p>
+                        Suivez en temps réel vos projets, validez les étapes qui vous sont soumises
+                        et collaborez en toute sécurité avec votre équipe CBE dédiée.
+                      </p>
+                    </div>
+                    <div className="client-welcome-shield">
+                      <Icon name="shield" size={16} />
+                      <span>Espace client sécurisé</span>
+                    </div>
+                  </div>
+
+                  {/* KPI cards */}
+                  <div className="client-kpi-grid">
+                    <div className="client-kpi-card">
+                      <div className="client-kpi-icon-wrap" style={{ backgroundColor: '#eff6ff', color: '#0284c7' }}>
+                        <Icon name="folder" size={20} />
+                      </div>
+                      <div>
+                        <div className="client-kpi-val">{projects.length}</div>
+                        <div className="client-kpi-lbl">Projets suivis</div>
+                      </div>
+                    </div>
+
+                    <div className="client-kpi-card">
+                      <div className="client-kpi-icon-wrap" style={{ backgroundColor: '#fffbeb', color: '#d97706' }}>
+                        <Icon name="check" size={20} />
+                      </div>
+                      <div>
+                        <div className="client-kpi-val">{stepsToValidate}</div>
+                        <div className="client-kpi-lbl">
+                          Étape{stepsToValidate !== 1 ? 's' : ''} à valider
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="client-kpi-card">
+                      <div className="client-kpi-icon-wrap" style={{ backgroundColor: '#ecfdf5', color: '#059669' }}>
+                        <Icon name="calendar" size={20} />
+                      </div>
+                      <div>
+                        <div className="client-kpi-val">{reunions.length}</div>
+                        <div className="client-kpi-lbl">Réunions prévues</div>
+                      </div>
+                    </div>
+
+                    <div className="client-kpi-card">
+                      <div className="client-kpi-icon-wrap" style={{ backgroundColor: '#f5f3ff', color: '#7c3aed' }}>
+                        <Icon name="file" size={20} />
+                      </div>
+                      <div>
+                        <div className="client-kpi-val">
+                          {projects.filter((p) => ['ACTIF', 'EN_COURS'].includes((p.statut || '').toUpperCase())).length}
+                        </div>
+                        <div className="client-kpi-lbl">Projets en cours</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Quick access: recent projects + upcoming meetings */}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '24px' }}>
+                    {/* Recent projects */}
+                    <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '20px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                        <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0 }}>Projets récents</h3>
+                        <button
+                          type="button"
+                          style={{ border: 'none', background: 'transparent', color: '#0284c7', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}
+                          onClick={() => setActiveTab('projets')}
+                        >
+                          Voir tout &rarr;
+                        </button>
+                      </div>
+
+                      {loading ? (
+                        <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: '13px' }}>Chargement...</div>
+                      ) : projects.length > 0 ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                          {projects.slice(0, 3).map((p) => {
+                            const { label } = getStatusBadge(p.statut);
+                            return (
+                              <div
+                                key={p.id}
+                                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', border: '1px solid #f1f5f9', borderRadius: '8px', cursor: 'pointer' }}
+                                onClick={() => setSelectedProject(p)}
+                              >
+                                <div>
+                                  <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{p.nom}</strong>
+                                  <div style={{ fontSize: '12px', color: '#64748b' }}>Manager : {p.managerNom || '—'}</div>
+                                </div>
+                                <div style={{ textAlign: 'right' }}>
+                                  <span style={{ fontSize: '12px', color: '#0284c7', fontWeight: 700 }}>{p.avancement || 0}%</span>
+                                  <div style={{ fontSize: '11px', color: '#94a3b8' }}>{label}</div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: '13px', padding: '20px 0' }}>
+                          Aucun projet rattaché à votre compte.
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Upcoming meetings */}
+                    <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '20px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                        <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0 }}>Prochains rendez-vous</h3>
+                        <button
+                          type="button"
+                          style={{ border: 'none', background: 'transparent', color: '#0284c7', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}
+                          onClick={() => setActiveTab('reunions')}
+                        >
+                          Calendrier &rarr;
+                        </button>
+                      </div>
+
+                      {reunionsLoading ? (
+                        <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: '13px' }}>Chargement...</div>
+                      ) : reunions.length > 0 ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                          {reunions.slice(0, 3).map((r) => (
+                            <div
+                              key={r.id}
+                              style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', border: '1px solid #f1f5f9', borderRadius: '8px' }}
+                            >
+                              <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: '#eff6ff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#0284c7', flexShrink: 0 }}>
+                                <strong style={{ fontSize: '14px', lineHeight: 1 }}>{r.day}</strong>
+                                <span style={{ fontSize: '8px', fontWeight: 700 }}>{r.month}</span>
+                              </div>
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ fontSize: '13px', fontWeight: 600, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.titre}</div>
+                                <div style={{ fontSize: '11.5px', color: '#64748b' }}>{r.time}</div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: '13px', padding: '20px 0' }}>
+                          Aucune réunion planifiée.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* ====================================================
               TAB: PARAMÈTRES
               ==================================================== */}
-          {(activeTab === 'profil' || activeTab === 'settings') && (
-            <div style={{ maxWidth: '720px' }}>
-              <div className="client-category-tag">COMPTE &amp; SÉCURITÉ</div>
-              <h1 className="client-page-title" style={{ marginBottom: '20px' }}>Mon Profil</h1>
-              {settingsMessage && <div className="client-settings-ok">{settingsMessage}</div>}
+              {(activeTab === 'profil' || activeTab === 'settings') && (
+                <div style={{ maxWidth: '720px' }}>
+                  <div className="client-category-tag">COMPTE &amp; SÉCURITÉ</div>
+                  <h1 className="client-page-title" style={{ marginBottom: '20px' }}>Mon Profil</h1>
+                  {settingsMessage && <div className="client-settings-ok">{settingsMessage}</div>}
 
-              <form onSubmit={handleSaveProfile} style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '24px', marginBottom: '20px' }}>
-                <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 16px 0', color: '#0f172a' }}>
-                  Informations personnelles
-                </h3>
-                <p style={{ fontSize: '13px', color: '#64748b', margin: '-10px 0 16px 0' }}>Les champs définis par l’administrateur (email, entreprise, rôle) sont en lecture seule.</p>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                  <div className="client-form-group">
-                    <label className="client-form-label">Prénom</label>
-                    <input
-                      type="text"
-                      className="client-form-input"
-                      value={profileData.prenom}
-                      onChange={(e) => setProfileData({ ...profileData, prenom: e.target.value })}
-                      required
-                    />
-                  </div>
-                  <div className="client-form-group">
-                    <label className="client-form-label">Nom</label>
-                    <input
-                      type="text"
-                      className="client-form-input"
-                      value={profileData.nom}
-                      onChange={(e) => setProfileData({ ...profileData, nom: e.target.value })}
-                      required
-                    />
-                  </div>
-                  <div className="client-form-group">
-                    <label className="client-form-label">Téléphone</label>
-                    <input
-                      type="text"
-                      className="client-form-input"
-                      value={profileData.telephone}
-                      onChange={(e) => setProfileData({ ...profileData, telephone: e.target.value })}
-                    />
-                  </div>
-                  <div className="client-form-group">
-                    <label className="client-form-label">Adresse email</label>
-                    <input type="email" className="client-form-input" value={user?.email || '—'} readOnly />
-                  </div>
-                  <div className="client-form-group">
-                    <label className="client-form-label">Entreprise / Organisation</label>
-                    <input
-                      type="text"
-                      className="client-form-input"
-                      value={user?.raisonSociale || user?.nomEntreprise || '—'}
-                      readOnly
-                    />
-                  </div>
-                  <div className="client-form-group">
-                    <label className="client-form-label">Rôle</label>
-                    <input type="text" className="client-form-input" value="CLIENT TITULAIRE" readOnly />
-                  </div>
-                </div>
-                <button type="submit" className="client-btn-primary" disabled={savingProfile} style={{ marginTop: 8 }}>
-                  {savingProfile ? 'Enregistrement...' : 'Enregistrer le profil'}
-                </button>
-              </form>
+                  <form onSubmit={handleSaveProfile} style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '24px', marginBottom: '20px' }}>
+                    <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 16px 0', color: '#0f172a' }}>
+                      Informations personnelles
+                    </h3>
+                    <p style={{ fontSize: '13px', color: '#64748b', margin: '-10px 0 16px 0' }}>Les champs définis par l’administrateur (email, entreprise, rôle) sont en lecture seule.</p>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                      <div className="client-form-group">
+                        <label className="client-form-label">Prénom</label>
+                        <input
+                          type="text"
+                          className="client-form-input"
+                          value={profileData.prenom}
+                          onChange={(e) => setProfileData({ ...profileData, prenom: e.target.value })}
+                          required
+                        />
+                      </div>
+                      <div className="client-form-group">
+                        <label className="client-form-label">Nom</label>
+                        <input
+                          type="text"
+                          className="client-form-input"
+                          value={profileData.nom}
+                          onChange={(e) => setProfileData({ ...profileData, nom: e.target.value })}
+                          required
+                        />
+                      </div>
+                      <div className="client-form-group">
+                        <label className="client-form-label">Téléphone</label>
+                        <input
+                          type="text"
+                          className="client-form-input"
+                          value={profileData.telephone}
+                          onChange={(e) => setProfileData({ ...profileData, telephone: e.target.value })}
+                        />
+                      </div>
+                      <div className="client-form-group">
+                        <label className="client-form-label">Adresse email</label>
+                        <input type="email" className="client-form-input" value={user?.email || '—'} readOnly />
+                      </div>
+                      <div className="client-form-group">
+                        <label className="client-form-label">Entreprise / Organisation</label>
+                        <input
+                          type="text"
+                          className="client-form-input"
+                          value={user?.raisonSociale || user?.nomEntreprise || '—'}
+                          readOnly
+                        />
+                      </div>
+                      <div className="client-form-group">
+                        <label className="client-form-label">Rôle</label>
+                        <input type="text" className="client-form-input" value="CLIENT TITULAIRE" readOnly />
+                      </div>
+                    </div>
+                    <button type="submit" className="client-btn-primary" disabled={savingProfile} style={{ marginTop: 8 }}>
+                      {savingProfile ? 'Enregistrement...' : 'Enregistrer le profil'}
+                    </button>
+                  </form>
 
-              <form onSubmit={handleChangePassword} style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '24px' }}>
-                <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 8px 0', color: '#0f172a' }}>
-                  Sécurité &amp; Accès
-                </h3>
-                <p style={{ fontSize: '13px', color: '#64748b', margin: '0 0 16px 0' }}>
-                  Le mot de passe doit contenir au moins 8 caractères.
-                </p>
-                <div className="client-form-group">
-                  <label className="client-form-label">Mot de passe actuel</label>
-                  <input
-                    type="password"
-                    className="client-form-input"
-                    value={passwordData.motDePasseActuel}
-                    onChange={(e) => setPasswordData({ ...passwordData, motDePasseActuel: e.target.value })}
-                    required
-                  />
+                  <form onSubmit={handleChangePassword} style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '24px' }}>
+                    <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 8px 0', color: '#0f172a' }}>
+                      Sécurité &amp; Accès
+                    </h3>
+                    <p style={{ fontSize: '13px', color: '#64748b', margin: '0 0 16px 0' }}>
+                      Le mot de passe doit contenir au moins 8 caractères.
+                    </p>
+                    <div className="client-form-group">
+                      <label className="client-form-label">Mot de passe actuel</label>
+                      <input
+                        type="password"
+                        className="client-form-input"
+                        value={passwordData.motDePasseActuel}
+                        onChange={(e) => setPasswordData({ ...passwordData, motDePasseActuel: e.target.value })}
+                        required
+                      />
+                    </div>
+                    <div className="client-form-group">
+                      <label className="client-form-label">Nouveau mot de passe</label>
+                      <input
+                        type="password"
+                        className="client-form-input"
+                        value={passwordData.nouveauMotDePasse}
+                        onChange={(e) => setPasswordData({ ...passwordData, nouveauMotDePasse: e.target.value })}
+                        minLength={8}
+                        required
+                      />
+                    </div>
+                    <div className="client-form-group">
+                      <label className="client-form-label">Confirmation</label>
+                      <input
+                        type="password"
+                        className="client-form-input"
+                        value={passwordData.confirmation}
+                        onChange={(e) => setPasswordData({ ...passwordData, confirmation: e.target.value })}
+                        minLength={8}
+                        required
+                      />
+                    </div>
+                    <button type="submit" className="client-btn-primary" disabled={savingPassword}>
+                      {savingPassword ? 'Mise à jour...' : 'Changer le mot de passe'}
+                    </button>
+                  </form>
                 </div>
-                <div className="client-form-group">
-                  <label className="client-form-label">Nouveau mot de passe</label>
-                  <input
-                    type="password"
-                    className="client-form-input"
-                    value={passwordData.nouveauMotDePasse}
-                    onChange={(e) => setPasswordData({ ...passwordData, nouveauMotDePasse: e.target.value })}
-                    minLength={8}
-                    required
-                  />
-                </div>
-                <div className="client-form-group">
-                  <label className="client-form-label">Confirmation</label>
-                  <input
-                    type="password"
-                    className="client-form-input"
-                    value={passwordData.confirmation}
-                    onChange={(e) => setPasswordData({ ...passwordData, confirmation: e.target.value })}
-                    minLength={8}
-                    required
-                  />
-                </div>
-                <button type="submit" className="client-btn-primary" disabled={savingPassword}>
-                  {savingPassword ? 'Mise à jour...' : 'Changer le mot de passe'}
-                </button>
-              </form>
-            </div>
-          )}
+              )}
             </>
           )}
         </main>

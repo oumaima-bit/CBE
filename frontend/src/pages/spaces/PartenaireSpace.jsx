@@ -87,9 +87,9 @@ export default function PartenaireSpace({ user, onLogout }) {
         {/* Welcome Banner */}
         <div className="partner-welcome-card">
           <div className="partner-welcome-text">
-            <h2>Bienvenue, {user?.prenom || 'Cher Partenaire'} 👋</h2>
+            <h2>Bienvenue, {user?.prenom || 'Cher Partenaire'}</h2>
             <p>
-              Consultez vos volets techniques, échangez sur les sujets ouverts,
+              Consultez vos volets techniques, suivez vos étapes de livraison,
               et collaborez en toute étanchéité avec l'équipe CBE (RG-06 Cloisonnement strict).
             </p>
           </div>
@@ -103,7 +103,7 @@ export default function PartenaireSpace({ user, onLogout }) {
         <div className="partner-section-header">
           <div>
             <h3>Mes Volets Partenaires ({projects.length})</h3>
-            <p>Sélectionnez un projet pour ouvrir votre volet dédié, échanger sur les sujets et demander une révision si besoin</p>
+            <p>Sélectionnez un projet pour ouvrir votre volet dédié, suivre les étapes et demander une révision si besoin</p>
           </div>
         </div>
 
@@ -116,6 +116,16 @@ export default function PartenaireSpace({ user, onLogout }) {
           <div className="partner-projects-grid">
             {projects.map((p) => {
               const initial = (p.nom?.[0] || 'P').toUpperCase();
+              const partnerVolet = (p.volets || []).find((v) => v.type === 'PARTENAIRE');
+              const hasPendingValidation = (partnerVolet?.etapes || []).some((e) => {
+                const st = (e.statut || '').toUpperCase();
+                if (st === 'VALIDEE' || st === 'REFUSEE') return false;
+                const r = (e.roleAutorise || '').toUpperCase();
+                const val = (e.validateur || '').toUpperCase();
+                if (r.includes('DOUBLE') || val.includes('DOUBLE')) return !e.valideParTiers;
+                return r === 'PARTENAIRE' || val.includes('PARTENAIRE');
+              });
+
               return (
                 <div
                   key={p.id}
@@ -132,6 +142,25 @@ export default function PartenaireSpace({ user, onLogout }) {
                       {p.statut === 'EN_PAUSE' ? 'En pause' : (p.statut === 'ARCHIVE' || p.statut === 'CLOTURE') ? 'Archivé' : 'Actif'}
                     </span>
                   </div>
+
+                  {hasPendingValidation && (
+                    <div style={{
+                      margin: '10px 0 6px 0',
+                      padding: '6px 10px',
+                      background: '#fff8ea',
+                      border: '1px solid #fef08a',
+                      borderRadius: '6px',
+                      fontSize: '11.5px',
+                      color: '#b25900',
+                      fontWeight: 600,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px'
+                    }}>
+                      <Icon name="alertCircle" size={13} />
+                      <span>Validation requise sur vos étapes</span>
+                    </div>
+                  )}
 
                   <p className="partner-prj-desc">
                     {p.description || 'Prestations techniques et coordination opérationnelle.'}
@@ -151,7 +180,7 @@ export default function PartenaireSpace({ user, onLogout }) {
                   {/* Progress bar */}
                   <div className="partner-prj-progress">
                     <div className="partner-prj-progress-head">
-                      <span>Sujets approuvés</span>
+                      <span>Étapes validées</span>
                       <strong>{p.avancement || 0}%</strong>
                     </div>
                     <div className="partner-progress-track">
@@ -164,7 +193,7 @@ export default function PartenaireSpace({ user, onLogout }) {
 
                   <div className="partner-prj-footer">
                     <span>
-                      {p.tachesCount || 0} tâches assignées
+                      {(partnerVolet?.etapes || []).length} étape(s) de workflow
                     </span>
                     <span className="partner-prj-arrow">
                       Consulter votre volet →

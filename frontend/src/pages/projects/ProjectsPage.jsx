@@ -349,7 +349,7 @@ export default function ProjectsPage({ user, onLogout }) {
                   {/* Avancement global */}
                   <div className="prj-card-progress-section">
                     <div className="prj-progress-header">
-                      <span className="prj-progress-label">Sujets approuvés</span>
+                      <span className="prj-progress-label">Étapes validées</span>
                       <span className="prj-progress-percent">{p.avancement || 0}%</span>
                     </div>
                     <div className="prj-progress-bar-track">

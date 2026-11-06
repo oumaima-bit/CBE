@@ -58,6 +58,26 @@ public class WorkflowEtape {
     @Column(name = "decision_commentaire", columnDefinition = "TEXT")
     private String decisionCommentaire;
 
+    @Column(name = "valide_par_entreprise")
+    @Builder.Default
+    private Boolean valideParEntreprise = false;
+
+    @Column(name = "entreprise_validateur_nom", length = 255)
+    private String entrepriseValidateurNom;
+
+    @Column(name = "entreprise_valide_at")
+    private LocalDateTime entrepriseValideAt;
+
+    @Column(name = "valide_par_tiers")
+    @Builder.Default
+    private Boolean valideParTiers = false;
+
+    @Column(name = "tiers_validateur_nom", length = 255)
+    private String tiersValidateurNom;
+
+    @Column(name = "tiers_valide_at")
+    private LocalDateTime tiersValideAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

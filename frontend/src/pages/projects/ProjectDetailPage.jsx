@@ -37,13 +37,30 @@ export default function ProjectDetailPage({
   const canSeeProjectHistory = ['ADMIN', 'MANAGER'].includes(
     (currentUser?.profil || '').toUpperCase()
   );
+  const userRole = (currentUser?.role || '').toUpperCase();
+  const userProfil = (currentUser?.profil || '').toUpperCase();
+  const isClient = userRole === 'CLIENT';
+  const isPartenaire = userRole === 'PARTENAIRE';
+  const isEntreprise = ['ENTREPRISE', 'ADMIN', 'MANAGER'].includes(userRole) || ['ADMIN', 'MANAGER'].includes(userProfil);
+
+  function canUserValidate(step) {
+    if (!step) return false;
+    const r = (step.roleAutorise || '').toUpperCase();
+    if (r === 'ENTREPRISE') return isEntreprise;
+    if (r === 'CLIENT') return isClient;
+    if (r === 'PARTENAIRE') return isPartenaire;
+    if (r === 'DOUBLE_VALIDATION') {
+      if (isEntreprise) return !step.valideParEntreprise;
+      if (isClient || isPartenaire) return !step.valideParTiers;
+    }
+    return isEntreprise; // défaut
+  }
+  const defaultTab = isClient ? 'volet-client' : (isPartenaire ? 'volet-partenaire' : 'overview');
+
   const [project, setProject] = useState(initialProject || null);
   const [loading, setLoading] = useState(!initialProject);
   const [error, setError] = useState('');
-  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'volet-client' | 'volet-{id}' | 'meetings' | 'documents' | 'history'
-  const isClient = currentUser?.role?.toUpperCase() === 'CLIENT';
-  const isEntreprise = currentUser?.role?.toUpperCase() === 'ENTREPRISE';
-  const isPartenaire = currentUser?.role?.toUpperCase() === 'PARTENAIRE';
+  const [activeTab, setActiveTab] = useState(defaultTab); // 'overview' | 'volet-client' | 'volet-{id}' | 'meetings' | 'documents' | 'history'
 
   // Modals state
   const [isDecisionModalOpen, setIsDecisionModalOpen] = useState(false);
@@ -267,12 +284,13 @@ export default function ProjectDetailPage({
   // Current active volet based on tab
   const activeVolet = useMemo(() => {
     if (activeTab === 'volet-client') return voletClient;
+    if (activeTab === 'volet-partenaire') return voletsPartenaire[0] || null;
     if (activeTab.startsWith('volet-partenaire-')) {
       const pId = parseInt(activeTab.replace('volet-partenaire-', ''), 10);
-      return voletsPartenaire.find((v) => v.id === pId) || voletsPartenaire[0];
+      return voletsPartenaire.find((v) => v.id === pId) || voletsPartenaire[0] || null;
     }
-    return voletClient;
-  }, [activeTab, voletClient, voletsPartenaire]);
+    return isPartenaire ? (voletsPartenaire[0] || null) : voletClient;
+  }, [activeTab, voletClient, voletsPartenaire, isPartenaire]);
 
 
   const handleOpenDecision = (step, action) => {
@@ -311,7 +329,7 @@ export default function ProjectDetailPage({
       await fetchProjectDetails();
     } catch (err) {
       console.error('Erreur action sujet:', err);
-      alert(err.response?.data?.error || 'Erreur lors de l’action sur le sujet.');
+      alert(err.response?.data?.error || 'Erreur lors de l’action sur l’étape.');
     } finally {
       setIsSubmittingDecision(false);
     }
@@ -346,7 +364,7 @@ export default function ProjectDetailPage({
       setSelectedSujetId(created.data?.id || null);
       await fetchProjectDetails();
     } catch (err) {
-      alert(err.response?.data?.error || 'Impossible de créer le sujet.');
+      alert(err.response?.data?.error || 'Impossible de créer l’étape.');
     } finally {
       setIsSubmittingSujet(false);
     }
@@ -399,6 +417,36 @@ export default function ProjectDetailPage({
   const voletProgress = totalSteps > 0
     ? Math.round((approvedSujets / totalSteps) * 100)
     : 0;
+
+  const isSelectedDouble = useMemo(() => {
+    if (!selectedSujet) return false;
+    const r = (selectedSujet.roleAutorise || '').toUpperCase();
+    const v = (selectedSujet.validateur || '').toUpperCase();
+    return r.includes('DOUBLE') || v.includes('DOUBLE');
+  }, [selectedSujet]);
+
+  const canUserValidateSelectedStep = useMemo(() => {
+    if (!selectedSujet || selectedIsClosed || isProjectLocked) return false;
+    const r = (selectedSujet.roleAutorise || '').toUpperCase();
+    const v = (selectedSujet.validateur || '').toUpperCase();
+    const isDouble = r.includes('DOUBLE') || v.includes('DOUBLE');
+
+    if (isDouble) {
+      if (isEntreprise) return !Boolean(selectedSujet.valideParEntreprise);
+      if (isClient && activeVolet?.type === 'CLIENT') return !Boolean(selectedSujet.valideParTiers);
+      if (isPartenaire && activeVolet?.type === 'PARTENAIRE') return !Boolean(selectedSujet.valideParTiers);
+      return false;
+    }
+
+    if (isEntreprise) return true;
+    if (isClient && activeVolet?.type === 'CLIENT') {
+      return r.includes('CLIENT') || v.includes('CLIENT');
+    }
+    if (isPartenaire && activeVolet?.type === 'PARTENAIRE') {
+      return r.includes('PARTENAIRE') || v.includes('PARTENAIRE');
+    }
+    return false;
+  }, [selectedSujet, selectedIsClosed, isProjectLocked, isEntreprise, isClient, isPartenaire, activeVolet]);
 
   if (loading && !project) {
     return (
@@ -529,15 +577,6 @@ export default function ProjectDetailPage({
           )
         )}
 
-        {!isClient && (
-          <button
-            type="button"
-            className={`prj-detail-tab-btn ${activeTab === 'tasks' ? 'active' : ''}`}
-            onClick={() => setActiveTab('tasks')}
-          >
-            Tâches ({project.tachesCount || totalVoletTasks})
-          </button>
-        )}
         <button
           type="button"
           className={`prj-detail-tab-btn ${activeTab === 'meetings' ? 'active' : ''}`}
@@ -596,9 +635,9 @@ export default function ProjectDetailPage({
             <div className="prj-volet-hero-right">
               <div className="prj-volet-progression-box">
                 <div className="prj-volet-progression-percent">{voletProgress}%</div>
-                <div className="prj-volet-progression-label">Sujets approuvés</div>
+                <div className="prj-volet-progression-label">Étapes validées</div>
                 <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>
-                  {approvedSujets}/{totalSteps} sujets validés
+                  {approvedSujets}/{totalSteps} étapes validées
                 </div>
               </div>
 
@@ -616,7 +655,7 @@ export default function ProjectDetailPage({
                 <div className="prj-volet-kpi-value">
                   {approvedSujets} / {totalSteps || 0}
                 </div>
-                <div className="prj-volet-kpi-label">Sujets validés</div>
+                <div className="prj-volet-kpi-label">Étapes validées</div>
               </div>
             </div>
 
@@ -628,7 +667,7 @@ export default function ProjectDetailPage({
                 <div className="prj-volet-kpi-value">
                   {waitingSujets} / {totalSteps || 0}
                 </div>
-                <div className="prj-volet-kpi-label">Sujets à valider</div>
+                <div className="prj-volet-kpi-label">Étapes à valider</div>
               </div>
             </div>
 
@@ -648,7 +687,7 @@ export default function ProjectDetailPage({
             <div className="prj-detail-box prj-timeline-column">
               <div className="prj-detail-box-header">
                 <div>
-                  <h3 className="prj-detail-box-title">Chronologie des étapes</h3>
+                  <h3 className="prj-detail-box-title">{isClient ? "Aides & étapes de Mon Volet" : "Chronologie des étapes"}</h3>
                   <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
                     Traçabilité séquentielle et journal d'audit immuable
                   </div>
@@ -901,43 +940,152 @@ export default function ProjectDetailPage({
                         </div>
                       )}
 
-                      {/* Les deux gros boutons d'action professionnels (RG-03) */}
+                      {/* Encart Double Validation : État des 2 signatures */}
+                      {isSelectedDouble && (
+                        <div style={{
+                          margin: '16px 0',
+                          padding: '16px',
+                          background: '#f8fafc',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: '8px'
+                        }}>
+                          <div style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#1c2d42', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <Icon name="checkCircle" size={16} />
+                            <span>Double validation requise pour valider ce jalon</span>
+                          </div>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+                            {/* Signature Entreprise */}
+                            <div style={{
+                              padding: '12px',
+                              borderRadius: '6px',
+                              background: selectedSujet.valideParEntreprise ? '#ebfbee' : '#fff8ea',
+                              border: `1px solid ${selectedSujet.valideParEntreprise ? '#107e3e' : '#b25900'}`
+                            }}>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                                <span style={{ fontSize: '12px', fontWeight: 600, color: '#1c2d42' }}>Entreprise CBE</span>
+                                <span style={{
+                                  fontSize: '11px',
+                                  fontWeight: 700,
+                                  color: selectedSujet.valideParEntreprise ? '#107e3e' : '#b25900'
+                                }}>
+                                  {selectedSujet.valideParEntreprise ? 'Validé' : 'En attente'}
+                                </span>
+                              </div>
+                              <div style={{ fontSize: '11px', color: '#64748b' }}>
+                                {selectedSujet.valideParEntreprise
+                                  ? `Signé par ${selectedSujet.entrepriseValidateurNom || 'Entreprise'}${selectedSujet.entrepriseValideAt ? ' le ' + formatFilDate(selectedSujet.entrepriseValideAt) : ''}`
+                                  : 'En attente de la signature Entreprise'}
+                              </div>
+                            </div>
+
+                            {/* Signature Tiers (Client ou Partenaire) */}
+                            <div style={{
+                              padding: '12px',
+                              borderRadius: '6px',
+                              background: selectedSujet.valideParTiers ? '#ebfbee' : '#fff8ea',
+                              border: `1px solid ${selectedSujet.valideParTiers ? '#107e3e' : '#b25900'}`
+                            }}>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                                <span style={{ fontSize: '12px', fontWeight: 600, color: '#1c2d42' }}>
+                                  {activeVolet?.type === 'PARTENAIRE' ? 'Partenaire' : 'Client'}
+                                </span>
+                                <span style={{
+                                  fontSize: '11px',
+                                  fontWeight: 700,
+                                  color: selectedSujet.valideParTiers ? '#107e3e' : '#b25900'
+                                }}>
+                                  {selectedSujet.valideParTiers ? 'Validé' : 'En attente'}
+                                </span>
+                              </div>
+                              <div style={{ fontSize: '11px', color: '#64748b' }}>
+                                {selectedSujet.valideParTiers
+                                  ? `Signé par ${selectedSujet.tiersValidateurNom || (activeVolet?.type === 'PARTENAIRE' ? 'Partenaire' : 'Client')}${selectedSujet.tiersValideAt ? ' le ' + formatFilDate(selectedSujet.tiersValideAt) : ''}`
+                                  : `En attente de la signature du ${activeVolet?.type === 'PARTENAIRE' ? 'Partenaire' : 'Client'}`}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Les boutons d'action professionnels ou message de statut */}
                       {isProjectLocked ? (
                         <div style={{ marginTop: '16px', padding: '14px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', textAlign: 'center', fontSize: '13px', color: '#64748b' }}>
                           Les validations et renvois d'étape sont verrouillés (projet {isProjectPaused ? 'en pause' : 'archivé'}).
                         </div>
-                      ) : null}
-                      {!isProjectLocked && (
-                      <div className="prj-dual-action-buttons-container">
-                        <button
-                          type="button"
-                          className="prj-big-btn-validate"
-                          onClick={() => handleOpenDecision(selectedSujet, 'APPROUVER')}
-                        >
-                          <div className="prj-big-btn-icon-wrap validate">
-                            <Icon name="checkCircle" size={20} />
-                          </div>
-                          <div className="prj-big-btn-text">
-                            <strong>Valider et clore l’étape</strong>
-                            <span>Approuver formellement et débloquer l’étape suivante</span>
-                          </div>
-                        </button>
+                      ) : canUserValidateSelectedStep ? (
+                        <div className="prj-dual-action-buttons-container">
+                          <button
+                            type="button"
+                            className="prj-big-btn-validate"
+                            onClick={() => handleOpenDecision(selectedSujet, 'APPROUVER')}
+                          >
+                            <div className="prj-big-btn-icon-wrap validate">
+                              <Icon name="checkCircle" size={20} />
+                            </div>
+                            <div className="prj-big-btn-text">
+                              <strong>
+                                {isSelectedDouble
+                                  ? (isEntreprise ? 'Valider la composante Entreprise' : (isClient ? 'Valider en tant que Client' : 'Valider en tant que Partenaire'))
+                                  : 'Valider et clore l’étape'}
+                              </strong>
+                              <span>
+                                {isSelectedDouble
+                                  ? 'Apposer votre signature requise pour ce jalon'
+                                  : 'Approuver formellement et débloquer l’étape suivante'}
+                              </span>
+                            </div>
+                          </button>
 
-                        <button
-                          type="button"
-                          className="prj-big-btn-return"
-                          onClick={() => handleOpenDecision(selectedSujet, 'RENVOYER')}
-                        >
-                          <div className="prj-big-btn-icon-wrap return">
-                            <Icon name="cornerUpLeft" size={20} />
+                          <button
+                            type="button"
+                            className="prj-big-btn-return"
+                            onClick={() => handleOpenDecision(selectedSujet, 'RENVOYER')}
+                          >
+                            <div className="prj-big-btn-icon-wrap return">
+                              <Icon name="cornerUpLeft" size={20} />
+                            </div>
+                            <div className="prj-big-btn-text">
+                              <strong>Renvoyer à une étape antérieure</strong>
+                              <span>Refuser l’étape actuelle et ouvrir une réouverture ciblée</span>
+                            </div>
+                          </button>
+                        </div>
+                      ) : (
+                        <div style={{
+                          marginTop: '16px',
+                          padding: '14px 16px',
+                          background: '#f0f7ff',
+                          border: '1px solid #bfdbfe',
+                          borderRadius: '8px',
+                          fontSize: '13px',
+                          color: '#0854a0',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '12px'
+                        }}>
+                          <Icon name="alertCircle" size={20} />
+                          <div>
+                            {isSelectedDouble ? (
+                              (isEntreprise && selectedSujet.valideParEntreprise) ||
+                                ((isClient || isPartenaire) && selectedSujet.valideParTiers) ? (
+                                <span>
+                                  <strong>Votre validation est enregistrée.</strong> Cette étape attend la validation de l'autre partie pour être définitivement clôturée.
+                                </span>
+                              ) : (
+                                <span>
+                                  Cette étape en double validation attend la signature des parties habilitées.
+                                </span>
+                              )
+                            ) : (
+                              <span>
+                                Cette étape est en attente d'approbation par : <strong>{
+                                  (selectedSujet.validateur || selectedSujet.roleAutorise || 'Entreprise')
+                                }</strong>. Vous serez notifié dès la prise de décision.
+                              </span>
+                            )}
                           </div>
-                          <div className="prj-big-btn-text">
-                            <strong>Renvoyer à une étape antérieure</strong>
-                            <span>Refuser l’étape actuelle et ouvrir une réouverture ciblée</span>
-                          </div>
-                        </button>
-                      </div>
-                    )}
+                        </div>
+                      )}
 
                       {/* Zone de discussion / commentaires préparatoires */}
                       <div className="prj-step-comments-section" style={{ marginTop: '24px' }}>
@@ -1124,7 +1272,7 @@ export default function ProjectDetailPage({
                           </div>
                         </div>
                         <div className="ov-volet-row-right">
-                          <span className="ov-status-pill encours">● {vPct}% approuvés</span>
+                          <span className="ov-status-pill encours">● {vPct}% validées</span>
                           <span className="ov-chevron">›</span>
                         </div>
                       </div>
@@ -1141,7 +1289,7 @@ export default function ProjectDetailPage({
             <div className="ov-bottom-row">
 
               <div className="ov-card ov-card-workflow">
-                <div className="ov-card-title">Sujets du volet client</div>
+                <div className="ov-card-title">Étapes du volet client</div>
                 {clientSteps.length > 0 ? (
                   <div className="ov-sujets-preview">
                     {clientSteps.map((step) => {
@@ -1155,7 +1303,7 @@ export default function ProjectDetailPage({
                     })}
                   </div>
                 ) : (
-                  <div className="ov-empty-msg">Aucun sujet d'échange défini.</div>
+                  <div className="ov-empty-msg">Aucune étape définie.</div>
                 )}
               </div>
 
@@ -1456,7 +1604,7 @@ export default function ProjectDetailPage({
                   <label>Ordre du jour / Précisions</label>
                   <textarea
                     rows={3}
-                    placeholder="Sujets abordés..."
+                    placeholder="Points abordés et ordre du jour..."
                     value={newMeetingData.description}
                     onChange={(e) => setNewMeetingData({ ...newMeetingData, description: e.target.value })}
                   />
@@ -1651,13 +1799,13 @@ export default function ProjectDetailPage({
         <div className="prj-modal-backdrop" onClick={() => setIsSujetModalOpen(false)}>
           <div className="prj-detail-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="prj-detail-modal-header">
-              <h3>Nouveau sujet d'échange</h3>
+              <h3>Nouvelle étape</h3>
               <button type="button" className="prj-detail-modal-close-btn" onClick={() => setIsSujetModalOpen(false)}><Icon name="close" size={14} /></button>
             </div>
             <form onSubmit={handleCreateSujet}>
               <div className="prj-detail-modal-body-pad">
                 <div>
-                  <label>Titre du sujet *</label>
+                  <label>Intitulé de l'étape *</label>
                   <input
                     type="text"
                     required
@@ -1678,7 +1826,7 @@ export default function ProjectDetailPage({
               <div className="prj-detail-modal-footer">
                 <button type="button" className="prj-btn-outline" onClick={() => setIsSujetModalOpen(false)}>Annuler</button>
                 <button type="submit" className="prj-btn-primary-action" disabled={isSubmittingSujet}>
-                  {isSubmittingSujet ? 'Création...' : 'Ouvrir le sujet'}
+                  {isSubmittingSujet ? 'Création...' : 'Créer l’étape'}
                 </button>
               </div>
             </form>

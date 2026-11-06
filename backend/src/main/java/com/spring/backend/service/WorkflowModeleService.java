@@ -226,7 +226,7 @@ public class WorkflowModeleService {
             WorkflowEtape etape = WorkflowEtape.builder()
                     .volet(volet)
                     .ordre(nextOrdre + i + 1)
-                    .nom(em.getNom() != null ? em.getNom() : ("Sujet " + (nextOrdre + i + 1)))
+                    .nom(em.getNom() != null ? em.getNom() : ("Étape " + (nextOrdre + i + 1)))
                     .roleAutorise(em.getRoleAutorise() != null ? em.getRoleAutorise() : "ENTREPRISE")
                     .actionsPossibles(em.getActionsPossibles() != null ? em.getActionsPossibles() : "APPROUVER,ROUVRIR")
                     .conditionsPassage(em.getConditionsPassage())

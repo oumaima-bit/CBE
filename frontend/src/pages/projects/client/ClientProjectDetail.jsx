@@ -158,6 +158,10 @@ export default function ClientProjectDetail({
 
   const handleSubmitDecision = async () => {
     if (!selectedStepForDecision) return;
+    if ((decisionAction === 'REFUSER' || decisionAction === 'REJETER') && !decisionComment.trim()) {
+      alert('Un motif est obligatoire pour refuser une étape.');
+      return;
+    }
     try {
       setIsSubmittingDecision(true);
       await api.patch(`/projects/steps/${selectedStepForDecision.id}/decision`, {
@@ -351,9 +355,14 @@ export default function ClientProjectDetail({
     return 'En cours';
   }, [isClosed, validatedStepsCount, allSteps]);
 
-  const pendingValidationsCount = allSteps.filter(
-    (s) => s.statut === 'EN_COURS' && s.roleAutorise === 'CLIENT'
-  ).length;
+  const pendingValidationsCount = allSteps.filter((s) => {
+    const st = (s.statut || '').toUpperCase();
+    if (st === 'VALIDEE' || st === 'REFUSEE') return false;
+    const r = (s.roleAutorise || '').toUpperCase();
+    const v = (s.validateur || '').toUpperCase();
+    if (r.includes('DOUBLE') || v.includes('DOUBLE')) return !s.valideParTiers;
+    return r.includes('CLIENT') || v.includes('CLIENT');
+  }).length;
 
   const pendingTasksCount = allTasks.filter(
     (t) => t.statut === 'A_FAIRE' || t.statut === 'EN_COURS'
@@ -398,8 +407,8 @@ export default function ClientProjectDetail({
     computedStatus === 'Clôturé'
       ? 'cloture'
       : computedStatus === 'Planifié'
-      ? 'planifie'
-      : 'encours';
+        ? 'planifie'
+        : 'encours';
 
   return (
     <div className="client-stack">
@@ -452,7 +461,7 @@ export default function ClientProjectDetail({
       <nav className="client-tabs">
         {[
           { id: 'avancement', label: 'Avancement' },
-          { id: 'taches', label: `Tâches (${allTasks.length})` },
+          { id: 'taches', label: allTasks.length > 0 ? `Tâches (${allTasks.length})` : 'Tâches' },
           { id: 'reunions', label: 'Réunions' },
           {
             id: 'messages',
@@ -488,7 +497,6 @@ export default function ClientProjectDetail({
             dMonth={dMonth}
             steps={allSteps}
             pendingValidationsCount={pendingValidationsCount}
-            pendingTasksCount={pendingTasksCount}
             isClosed={isClosed}
             onOpenDecision={handleOpenDecision}
             onRequestEvolution={() => {
@@ -561,8 +569,8 @@ export default function ClientProjectDetail({
                 Étape concernée : <strong>{selectedStepForDecision.nom}</strong>
               </p>
 
-              <div className="client-form-group">
-                <label className="client-form-label">
+              <div className="space-y-3">
+                <label className="block text-xs font-semibold text-slate-700">
                   Commentaire / Justification {decisionAction === 'REJETER' && '*'}
                 </label>
                 <textarea
@@ -574,123 +582,123 @@ export default function ClientProjectDetail({
                       ? 'Commentaire optionnel de validation...'
                       : 'Indiquez la raison du refus pour votre interlocuteur...'
                   }
-                  className="client-form-textarea"
+                  className="w-full text-xs p-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500"
                 />
-              </div>
-            </div>
-
-            <div className="client-modal-footer">
-              <button
-                type="button"
-                onClick={() => setIsDecisionModalOpen(false)}
-                className="client-btn-secondary"
-              >
-                Annuler
-              </button>
-              <button
-                type="button"
-                disabled={isSubmittingDecision}
-                onClick={handleSubmitDecision}
-                className="client-btn-primary"
-                style={decisionAction === 'APPROUVER' ? undefined : { background: '#e11d48' }}
-              >
-                {isSubmittingDecision ? 'Enregistrement...' : 'Confirmer'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {/* ── BLOC COMPACT : DEMANDER UNE ÉVOLUTION ── */}
-      {isEvolutionOpen && (
-        <div className="client-modal-backdrop" onClick={() => setIsEvolutionOpen(false)}>
-          <div className="client-modal-box" onClick={(e) => e.stopPropagation()}>
-            <div className="client-modal-header">
-              <h3 className="client-modal-title">Demander une évolution sur ce projet</h3>
-              <button
-                type="button"
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', fontSize: '18px' }}
-                onClick={() => setIsEvolutionOpen(false)}
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmitEvolution}>
-              <div className="client-modal-body">
-                <p className="client-project-sub" style={{ margin: '0 0 16px 0' }}>
-                  Projet concerné : <strong>{project?.nom}</strong>
-                </p>
-
-                {evolutionError && <div className="client-alert error">{evolutionError}</div>}
-
-                <div className="client-form-field">
-                  <label className="client-form-label">Titre *</label>
-                  <input
-                    type="text"
-                    className="client-form-input"
-                    placeholder="Ex : Ajouter une étape de validation juridique"
-                    value={evolutionForm.titre}
-                    onChange={(e) => setEvolutionForm({ ...evolutionForm, titre: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <div className="client-form-field">
-                  <label className="client-form-label">Description courte (optionnelle)</label>
-                  <textarea
-                    rows={3}
-                    className="client-form-textarea"
-                    placeholder="Précisez brièvement le besoin…"
-                    value={evolutionForm.description}
-                    onChange={(e) => setEvolutionForm({ ...evolutionForm, description: e.target.value })}
-                  />
-                </div>
-
-                <div className="client-form-field">
-                  <label className="client-form-label">Fichier (optionnel)</label>
-                  <div className="client-file-wrap">
-                    <label className="client-file-label">
-                      <Icon name="upload" size={14} />
-                      <span>{evolutionFile ? evolutionFile.name : 'Joindre un fichier (optionnel)'}</span>
-                      <input
-                        type="file"
-                        className="client-hidden-input"
-                        onChange={(e) => setEvolutionFile(e.target.files?.[0] || null)}
-                      />
-                    </label>
-                    {evolutionFile && (
-                      <button
-                        type="button"
-                        className="client-file-remove"
-                        onClick={() => setEvolutionFile(null)}
-                      >
-                        ✕ Retirer
-                      </button>
-                    )}
-                  </div>
-                </div>
               </div>
 
               <div className="client-modal-footer">
                 <button
                   type="button"
+                  onClick={() => setIsDecisionModalOpen(false)}
                   className="client-btn-secondary"
-                  onClick={() => setIsEvolutionOpen(false)}
                 >
                   Annuler
                 </button>
                 <button
-                  type="submit"
+                  type="button"
+                  disabled={isSubmittingDecision}
+                  onClick={handleSubmitDecision}
                   className="client-btn-primary"
-                  disabled={submittingEvolution}
+                  style={decisionAction === 'APPROUVER' ? undefined : { background: '#e11d48' }}
                 >
-                  {submittingEvolution ? 'Envoi...' : 'Envoyer'}
+                  {isSubmittingDecision ? 'Enregistrement...' : 'Confirmer'}
                 </button>
               </div>
-            </form>
+            </div>
           </div>
         </div>
       )}
-    </div>
-  );
+      {/* ── BLOC COMPACT : DEMANDER UNE ÉVOLUTION ── */}
+          {isEvolutionOpen && (
+            <div className="client-modal-backdrop" onClick={() => setIsEvolutionOpen(false)}>
+              <div className="client-modal-box" onClick={(e) => e.stopPropagation()}>
+                <div className="client-modal-header">
+                  <h3 className="client-modal-title">Demander une évolution sur ce projet</h3>
+                  <button
+                    type="button"
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', fontSize: '18px' }}
+                    onClick={() => setIsEvolutionOpen(false)}
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <form onSubmit={handleSubmitEvolution}>
+                  <div className="client-modal-body">
+                    <p className="client-project-sub" style={{ margin: '0 0 16px 0' }}>
+                      Projet concerné : <strong>{project?.nom}</strong>
+                    </p>
+
+                    {evolutionError && <div className="client-alert error">{evolutionError}</div>}
+
+                    <div className="client-form-field">
+                      <label className="client-form-label">Titre *</label>
+                      <input
+                        type="text"
+                        className="client-form-input"
+                        placeholder="Ex : Ajouter une étape de validation juridique"
+                        value={evolutionForm.titre}
+                        onChange={(e) => setEvolutionForm({ ...evolutionForm, titre: e.target.value })}
+                        required
+                      />
+                    </div>
+
+                    <div className="client-form-field">
+                      <label className="client-form-label">Description courte (optionnelle)</label>
+                      <textarea
+                        rows={3}
+                        className="client-form-textarea"
+                        placeholder="Précisez brièvement le besoin…"
+                        value={evolutionForm.description}
+                        onChange={(e) => setEvolutionForm({ ...evolutionForm, description: e.target.value })}
+                      />
+                    </div>
+
+                    <div className="client-form-field">
+                      <label className="client-form-label">Fichier (optionnel)</label>
+                      <div className="client-file-wrap">
+                        <label className="client-file-label">
+                          <Icon name="upload" size={14} />
+                          <span>{evolutionFile ? evolutionFile.name : 'Joindre un fichier (optionnel)'}</span>
+                          <input
+                            type="file"
+                            className="client-hidden-input"
+                            onChange={(e) => setEvolutionFile(e.target.files?.[0] || null)}
+                          />
+                        </label>
+                        {evolutionFile && (
+                          <button
+                            type="button"
+                            className="client-file-remove"
+                            onClick={() => setEvolutionFile(null)}
+                          >
+                            ✕ Retirer
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="client-modal-footer">
+                    <button
+                      type="button"
+                      className="client-btn-secondary"
+                      onClick={() => setIsEvolutionOpen(false)}
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="submit"
+                      className="client-btn-primary"
+                      disabled={submittingEvolution}
+                    >
+                      {submittingEvolution ? 'Envoi...' : 'Envoyer'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+        </div>
+      );
 }

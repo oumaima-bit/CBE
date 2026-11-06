@@ -231,7 +231,21 @@ public class ReunionService {
 
         ReunionParticipant participant = reunionParticipantRepository
                 .findByReunionIdAndUtilisateurId(reunionId, currentUser.getId())
-                .orElseThrow(() -> new IllegalArgumentException("Vous n'êtes pas participant à cette réunion."));
+                .orElseGet(() -> {
+                    boolean isLegit = (reunion.getProjet().getClient() != null && reunion.getProjet().getClient().getId().equals(currentUser.getId()))
+                            || (reunion.getVolet() != null && reunion.getVolet().getPartenaire() != null && reunion.getVolet().getPartenaire().getId().equals(currentUser.getId()))
+                            || (reunion.getProjet().getEntreprise() != null && currentUser.getEntreprise() != null && reunion.getProjet().getEntreprise().getId().equals(currentUser.getEntreprise().getId()));
+                    if (!isLegit) {
+                        throw new IllegalArgumentException("Vous n'êtes pas participant à cette réunion.");
+                    }
+                    ReunionParticipant newP = ReunionParticipant.builder()
+                            .id(new ReunionParticipantId(reunion.getId(), currentUser.getId()))
+                            .reunion(reunion)
+                            .utilisateur(currentUser)
+                            .reponse("EN_ATTENTE")
+                            .build();
+                    return reunionParticipantRepository.save(newP);
+                });
 
         participant.setReponse(reponse);
         reunionParticipantRepository.save(participant);

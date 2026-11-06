@@ -25,6 +25,12 @@ public class StepDto {
     private String decisionCommentaire;
     private String decisionParNom;
     private String decisionAt;
+    private Boolean valideParEntreprise;
+    private String entrepriseValidateurNom;
+    private String entrepriseValideAt;
+    private Boolean valideParTiers;
+    private String tiersValidateurNom;
+    private String tiersValideAt;
     @Builder.Default
     private List<EchangeEvenementDto> evenements = new ArrayList<>();
 }

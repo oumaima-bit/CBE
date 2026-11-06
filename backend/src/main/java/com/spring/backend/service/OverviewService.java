@@ -63,7 +63,7 @@ public class OverviewService {
                 .mapToLong(p -> p.getSujetsEnAttente() != null ? p.getSujetsEnAttente() : 0)
                 .sum();
         if (aValider > 0) {
-            alertes.add(aValider + " sujet(s) d'échange en attente de validation.");
+            alertes.add(aValider + " étape(s) en attente de validation.");
         }
         long soon = upcoming.stream()
                 .filter(r -> r.getDateDebut() != null && r.getDateDebut().isBefore(now.plusHours(48)))

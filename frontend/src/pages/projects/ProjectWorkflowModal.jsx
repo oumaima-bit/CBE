@@ -28,7 +28,7 @@ export default function ProjectWorkflowModal({
         action: action,
         commentaire: action === 'ROUVRIR'
           ? 'Réouverture demandée depuis le suivi du projet.'
-          : 'Sujet approuvé.'
+          : 'Étape validée.'
       });
 
       // Rafraîchir les données complètes du projet
@@ -125,7 +125,7 @@ export default function ProjectWorkflowModal({
           {/* Avancement */}
           <div style={{ marginBottom: '24px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '13px', fontWeight: '600' }}>
-              <span style={{ color: '#64748b' }}>Sujets approuvés</span>
+              <span style={{ color: '#64748b' }}>Étapes validées</span>
               <span style={{ color: '#0f172a' }}>{project.avancement || 0}%</span>
             </div>
             <div className="prj-progress-bar-track" style={{ height: '8px' }}>
@@ -173,7 +173,7 @@ export default function ProjectWorkflowModal({
           {currentVolet ? (
             <div>
               <div style={{ fontSize: '13px', color: '#64748b', marginBottom: '16px' }}>
-                Sujets d'échange du <strong>{currentVolet.type === 'CLIENT' ? 'Volet Client' : `Volet Partenaire (${currentVolet.partenaireNom || ''})`}</strong> :
+                Étapes du <strong>{currentVolet.type === 'CLIENT' ? 'Volet Client' : `Volet Partenaire (${currentVolet.partenaireNom || ''})`}</strong> :
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -235,9 +235,18 @@ export default function ProjectWorkflowModal({
                             </span>
                           </div>
                           <div style={{ fontSize: '12px', color: '#64748b', marginTop: '3px' }}>
-                            Validateur autorisé : <strong>{step.validateur || step.roleAutorise || 'Entreprise'}</strong>
+                            Validateur autorisé : <strong>
+                              {(step.roleAutorise || '').includes('DOUBLE') || (step.validateur || '').includes('DOUBLE')
+                                ? `Double validation (Entreprise & ${currentVolet.type === 'CLIENT' ? 'Client' : 'Partenaire'})`
+                                : (step.validateur || step.roleAutorise || 'Entreprise')}
+                            </strong>
+                            {((step.roleAutorise || '').includes('DOUBLE') || (step.validateur || '').includes('DOUBLE')) && (
+                              <div style={{ fontSize: '11px', marginTop: '2px', color: '#0284c7' }}>
+                                • Signature Entreprise : {step.valideParEntreprise ? 'Validée' : 'En attente'} | Signature {currentVolet.type === 'CLIENT' ? 'Client' : 'Partenaire'} : {step.valideParTiers ? 'Validée' : 'En attente'}
+                              </div>
+                            )}
                             {step.decisionParNom && (
-                              <span> • Décidé par : {step.decisionParNom}</span>
+                              <span> • Dernier signataire : {step.decisionParNom}</span>
                             )}
                           </div>
                         </div>
@@ -245,25 +254,50 @@ export default function ProjectWorkflowModal({
 
                       {/* Right: Actions */}
                       <div>
-                        {isOpen && (
-                          <button
-                            type="button"
-                            onClick={() => handleDecision(step.id, 'APPROUVER')}
-                            disabled={loadingStepId === step.id || ['ARCHIVE', 'CLOTURE', 'TERMINE', 'EN_PAUSE'].includes((project.statut || '').toUpperCase())}
-                            style={{
-                              padding: '8px 14px',
-                              background: ['ARCHIVE', 'CLOTURE', 'TERMINE', 'EN_PAUSE'].includes((project.statut || '').toUpperCase()) ? '#cbd5e1' : '#10b981',
-                              color: '#ffffff',
-                              border: 'none',
-                              borderRadius: '6px',
-                              fontWeight: '600',
-                              fontSize: '13px',
-                              cursor: ['ARCHIVE', 'CLOTURE', 'TERMINE', 'EN_PAUSE'].includes((project.statut || '').toUpperCase()) ? 'not-allowed' : 'pointer'
-                            }}
-                          >
-                            {loadingStepId === step.id ? 'Validation...' : 'Approuver'}
-                          </button>
-                        )}
+                        {isOpen && (() => {
+                          const isDouble = (step.roleAutorise || '').includes('DOUBLE') || (step.validateur || '').includes('DOUBLE');
+                          const isLocked = ['ARCHIVE', 'CLOTURE', 'TERMINE', 'EN_PAUSE'].includes((project.statut || '').toUpperCase());
+                          if (isDouble && step.valideParEntreprise && !step.valideParTiers) {
+                            return (
+                              <span style={{
+                                padding: '6px 12px',
+                                background: '#ecfdf5',
+                                color: '#059669',
+                                border: '1px solid #a7f3d0',
+                                borderRadius: '6px',
+                                fontSize: '12px',
+                                fontWeight: 600
+                              }}>
+                                Signé Entreprise · En attente tiers
+                              </span>
+                            );
+                          }
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => handleDecision(step.id, 'APPROUVER')}
+                              disabled={loadingStepId === step.id || isLocked}
+                              style={{
+                                padding: '8px 14px',
+                                background: isLocked ? '#cbd5e1' : '#0070f2',
+                                color: '#ffffff',
+                                border: 'none',
+                                borderRadius: '6px',
+                                fontWeight: '600',
+                                fontSize: '13px',
+                                cursor: isLocked ? 'not-allowed' : 'pointer'
+                              }}
+                            >
+                              {loadingStepId === step.id
+                                ? 'Validation...'
+                                : isDouble
+                                  ? 'Valider (CBE 1/2)'
+                                  : ((step.roleAutorise === 'CLIENT' || step.roleAutorise === 'PARTENAIRE')
+                                    ? 'Valider (Délégation)'
+                                    : 'Approuver')}
+                            </button>
+                          );
+                        })()}
                         {isDone && (
                           <button
                             type="button"

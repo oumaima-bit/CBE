@@ -282,24 +282,38 @@ export default function NewProjectModal({
           .map((p) => Number(p.id))
           .filter((id) => !isNaN(id) && id > 0);
 
-        const clientStepsPayload = clientWorkflow.map((s, idx) => ({
-          ordre: idx + 1,
-          nom: s.nom,
-          validateur: s.validateur,
-          roleAutorise: s.validateur === 'Client' ? 'CLIENT' : (s.validateur === 'Partenaire' ? 'PARTENAIRE' : 'ENTREPRISE'),
-          actionsPossibles: 'APPROUVER,REJETER'
-        }));
+        const clientStepsPayload = clientWorkflow.map((s, idx) => {
+          let role = 'ENTREPRISE';
+          const v = (s.validateur || '').toUpperCase();
+          if (v.includes('DOUBLE')) role = 'DOUBLE_VALIDATION';
+          else if (v.includes('CLIENT')) role = 'CLIENT';
+          else if (v.includes('PARTENAIRE')) role = 'PARTENAIRE';
+          return {
+            ordre: idx + 1,
+            nom: s.nom,
+            validateur: s.validateur,
+            roleAutorise: role,
+            actionsPossibles: 'APPROUVER,REJETER'
+          };
+        });
 
         const partnerWorkflowsPayload = {};
         (formData.selectedPartners || []).forEach((p) => {
           const steps = partnerWorkflows[p.id] || INITIAL_PARTNER_WORKFLOW;
-          partnerWorkflowsPayload[p.id] = steps.map((s, idx) => ({
-            ordre: idx + 1,
-            nom: s.nom,
-            validateur: s.validateur,
-            roleAutorise: s.validateur === 'Client' ? 'CLIENT' : (s.validateur === 'Partenaire' ? 'PARTENAIRE' : 'ENTREPRISE'),
-            actionsPossibles: 'APPROUVER,REJETER'
-          }));
+          partnerWorkflowsPayload[p.id] = steps.map((s, idx) => {
+            let role = 'ENTREPRISE';
+            const v = (s.validateur || '').toUpperCase();
+            if (v.includes('DOUBLE')) role = 'DOUBLE_VALIDATION';
+            else if (v.includes('PARTENAIRE')) role = 'PARTENAIRE';
+            else if (v.includes('CLIENT')) role = 'CLIENT';
+            return {
+              ordre: idx + 1,
+              nom: s.nom,
+              validateur: s.validateur,
+              roleAutorise: role,
+              actionsPossibles: 'APPROUVER,REJETER'
+            };
+          });
         });
 
         // Résolution du manager
@@ -395,7 +409,7 @@ export default function NewProjectModal({
               <div className="prj-step-circle">
                 {step > 3 ? <Icon name="check" size={14} /> : '3'}
               </div>
-              <span className="prj-step-label">Sujets</span>
+              <span className="prj-step-label">Workflow</span>
             </div>
 
             <div className={`prj-step-line ${step > 3 ? 'completed' : ''}`} />
@@ -720,7 +734,7 @@ export default function NewProjectModal({
                 </div>
                 <div>
                   <h3>Configuration des workflows</h3>
-                  <p>Chaque volet regroupe des sujets d'échange indépendants (discussion, validation, révision).</p>
+                  <p>Chaque volet dispose d'étapes de validation et de suivi indépendantes.</p>
                 </div>
               </div>
 
@@ -732,7 +746,7 @@ export default function NewProjectModal({
                       <Icon name="users" size={17} />
                     </span>
                     <div>
-                      <h4>Sujets du volet client</h4>
+                      <h4>Étapes du volet client</h4>
                       <small>Visible par le client et l'équipe entreprise</small>
                     </div>
                   </div>
@@ -806,7 +820,7 @@ export default function NewProjectModal({
                           <Icon name="partner" size={17} />
                         </span>
                         <div>
-                          <h4>Sujets partenaire · {p.nom}</h4>
+                          <h4>Étapes partenaire · {p.nom}</h4>
                           <small>Visible uniquement par {p.nom} et l'équipe entreprise</small>
                         </div>
                       </div>
@@ -916,7 +930,7 @@ export default function NewProjectModal({
                   <div className="prj-summary-details">
                     <span className="prj-summary-label">VOLET CLIENT</span>
                     <strong className="prj-summary-title">
-                      {clientWorkflow.length} sujets d'échange
+                      {clientWorkflow.length} étapes
                     </strong>
                   </div>
                   <span className="prj-summary-tag-success">
@@ -935,7 +949,7 @@ export default function NewProjectModal({
                       <div className="prj-summary-details">
                         <span className="prj-summary-label">VOLET PARTENAIRE</span>
                         <strong className="prj-summary-title">
-                          {p.nom} · {partnerSteps.length} sujets
+                          {p.nom} · {partnerSteps.length} étapes
                         </strong>
                       </div>
                       <span className="prj-summary-tag-success">
